@@ -10,20 +10,47 @@ from datetime import datetime
 from dotenv import load_dotenv
 from ai_engine import GrammarBot, VALID_MODES
 from functools import wraps
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 load_dotenv()
+
+
+def is_serverless():
+    return bool(
+        os.environ.get("VERCEL")
+        or os.environ.get("VERCEL_ENV")
+        or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+    )
+
+
+def get_writable_dir():
+    if is_serverless():
+        return "/tmp"
+    return os.path.dirname(os.path.abspath(__file__))
+
 
 app = Flask(__name__, static_folder="static")
 app.secret_key = os.environ.get("FLASK_SECRET", "dev_fallback_supernova_secret")
 
+if is_serverless():
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
 ai = GrammarBot()
 
 OFFLINE_MODE = os.environ.get("OFFLINE_MODE", "false").lower() in ("1", "true", "yes")
-DAILY_WORD_FILE = "daily_word_cache.json"
+WRITABLE_DIR = get_writable_dir()
+DAILY_WORD_FILE = os.path.join(WRITABLE_DIR, "daily_word_cache.json")
 
-# Ensure writable audio cache at startup (Docker-friendly)
-AUDIO_CACHE_DIR = os.path.join(app.static_folder, "audio_cache")
-os.makedirs(AUDIO_CACHE_DIR, exist_ok=True)
+if is_serverless():
+    AUDIO_CACHE_DIR = os.path.join(WRITABLE_DIR, "speakup_audio_cache")
+else:
+    AUDIO_CACHE_DIR = os.path.join(app.static_folder, "audio_cache")
+
+try:
+    os.makedirs(AUDIO_CACHE_DIR, exist_ok=True)
+except OSError:
+    AUDIO_CACHE_DIR = os.path.join("/tmp", "speakup_audio_cache")
+    os.makedirs(AUDIO_CACHE_DIR, exist_ok=True)
 
 
 def get_json_data():
@@ -113,8 +140,11 @@ def get_daily_word_smart():
         new_word = json.loads(response.choices[0].message.content)
         new_word["date"] = today_str
 
-        with open(DAILY_WORD_FILE, "w") as f:
-            json.dump(new_word, f)
+        try:
+            with open(DAILY_WORD_FILE, "w") as f:
+                json.dump(new_word, f)
+        except OSError as write_err:
+            print(f"Daily Word cache write skipped: {write_err}")
 
         return new_word
     except Exception as e:
@@ -214,6 +244,32 @@ def analyze():
     return build_analyze_response(data)
 
 
+def synthesize_speech_bytes(text):
+    async def _generate():
+        communicate = edge_tts.Communicate(text, "en-US-AriaNeural")
+        audio = bytearray()
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                audio.extend(chunk["data"])
+        return bytes(audio)
+
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        return loop.run_until_complete(_generate())
+    finally:
+        loop.close()
+
+
+@app.route("/api/health", methods=["GET"])
+def health():
+    return jsonify({
+        "status": "ok",
+        "ai_available": ai.is_available,
+        "serverless": is_serverless(),
+    })
+
+
 @app.route("/api/speak", methods=["POST"])
 @rate_limiter(limit=30, window=60, key_prefix="tts")
 def speak_text():
@@ -228,44 +284,22 @@ def speak_text():
     if os.path.exists(cache_path):
         return send_file(cache_path, mimetype="audio/mpeg")
 
-    is_short_phrase = len(text) < 100
+    try:
+        audio_bytes = synthesize_speech_bytes(text)
+        if not audio_bytes:
+            return jsonify({"error": "Failed to generate audio"}), 500
 
-    if is_short_phrase:
-        async def generate_and_save():
-            communicate = edge_tts.Communicate(text, "en-US-AriaNeural")
-            await communicate.save(cache_path)
+        if len(text) < 100 and not is_serverless():
+            try:
+                with open(cache_path, "wb") as f:
+                    f.write(audio_bytes)
+            except OSError as write_err:
+                print(f"TTS cache write skipped: {write_err}")
 
-        try:
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            loop.run_until_complete(generate_and_save())
-            loop.close()
-            return send_file(cache_path, mimetype="audio/mpeg")
-        except Exception as e:
-            print(f"Cache Gen Error: {e}")
-
-    def generate_audio_stream():
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            communicate = edge_tts.Communicate(text, "en-US-AriaNeural")
-
-            async def stream_chunks():
-                async for chunk in communicate.stream():
-                    if chunk["type"] == "audio":
-                        yield chunk["data"]
-
-            gen = stream_chunks()
-            while True:
-                try:
-                    chunk = loop.run_until_complete(gen.__anext__())
-                    yield chunk
-                except StopAsyncIteration:
-                    break
-        finally:
-            loop.close()
-
-    return Response(generate_audio_stream(), mimetype="audio/mpeg")
+        return Response(audio_bytes, mimetype="audio/mpeg")
+    except Exception as e:
+        print(f"TTS Error: {e}")
+        return jsonify({"error": "Text-to-speech failed"}), 500
 
 
 @app.route("/static/<path:filename>")

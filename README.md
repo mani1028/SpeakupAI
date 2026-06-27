@@ -163,6 +163,29 @@ python app.py
 
 Open `http://localhost:7860` in Chrome or Edge.
 
+## Vercel Deployment
+
+This app is configured for [Vercel](https://vercel.com) serverless deployment.
+
+### Deploy
+
+1. Import the GitHub repo in Vercel (or run `vercel` from the CLI).
+2. Add these **Environment Variables** in Vercel → Project → Settings → Environment Variables:
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `GROQ_API_KEY` | **Yes** | Groq API key for AI responses |
+| `FLASK_SECRET` | Recommended | Random secret string for Flask sessions |
+
+3. Deploy. Vercel uses `api/index.py` as the WSGI entry point via `vercel.json`.
+
+### Vercel notes
+
+- Writable cache files use `/tmp` (serverless filesystem is read-only elsewhere).
+- TTS and AI calls may take a few seconds; function timeout is set to 60s.
+- Use Chrome or Edge on the deployed site for microphone speech recognition.
+- Health check: visit `/api/health` to confirm the function is running.
+
 ## Docker Support
 
 ```bash
@@ -178,6 +201,7 @@ docker run -p 7860:7860 --env-file .env speakup-ai
 | `/api/analyze` | POST | `{ "text", "mode", "native_lang", "history" }` | Grammar analysis and reply |
 | `/api/analyze_text` | POST | Same as `/api/analyze` | Alias for compatibility |
 | `/api/speak` | POST | `{ "text" }` | Returns MP3 audio (Edge TTS) |
+| `/api/health` | GET | — | Health check (status, AI availability) |
 
 Rate limits: 20 analyze requests/minute, 30 TTS requests/minute per IP.
 
@@ -186,6 +210,8 @@ Rate limits: 20 analyze requests/minute, 30 TTS requests/minute per IP.
 ```
 speakupai/
 ├── app.py                  # Flask routes and API
+├── api/index.py            # Vercel serverless entry point
+├── vercel.json             # Vercel routing and function config
 ├── ai_engine.py            # Groq AI logic and prompts
 ├── requirements.txt        # Python dependencies
 ├── daily_word_cache.json   # Cached Word of the Day (auto-created)
