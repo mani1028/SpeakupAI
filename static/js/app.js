@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nativeLang = localStorage.getItem('sn_native_lang') || 'Hindi';
     let isRecording = false;
     let recognition;
-    let currentGems = parseInt(localStorage.getItem('sn_gems') || '840');
+    let currentGems = parseInt(localStorage.getItem('sn_gems') || '0', 10);
     let typingDiv = null;
     let currentAudio = null; // New variable to track the real voice audio
     
@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const gemsDisplay = document.getElementById('gems-count');
     const vizContainer = document.getElementById('viz-container');
     
-    if(gemsDisplay) gemsDisplay.textContent = currentGems;
+    if(gemsDisplay) gemsDisplay.textContent = '💎 ' + currentGems;
 
     // Feedback Elements
     const fbScore = document.getElementById('fb-score');
@@ -236,7 +236,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if(data.score > 70) {
                 currentGems += 5;
                 localStorage.setItem('sn_gems', currentGems);
-                if(gemsDisplay) gemsDisplay.textContent = currentGems;
+                if(gemsDisplay) gemsDisplay.textContent = '💎 ' + currentGems;
+                updateStreak();
             }
 
         } catch(e) {
@@ -273,6 +274,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- 5. UTILS ---
+    function updateStreak() {
+        const today = new Date().toISOString().slice(0, 10);
+        const last = localStorage.getItem('sn_last_practice_date');
+        let streak = parseInt(localStorage.getItem('sn_streak') || '0', 10);
+
+        if (last === today) return streak;
+
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        streak = (last === yesterday) ? streak + 1 : 1;
+
+        localStorage.setItem('sn_streak', streak);
+        localStorage.setItem('sn_last_practice_date', today);
+        return streak;
+    }
+
     function addMessage(role, text) {
         const div = document.createElement('div');
         div.className = `msg ${role}`;

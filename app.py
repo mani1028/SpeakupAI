@@ -1,59 +1,62 @@
-from flask import Flask, render_template, request, jsonify, send_from_directory, send_file, Response, session, g
+from flask import Flask, render_template, request, jsonify, send_from_directory, send_file, Response, session
 import os
 import re
 import json
 import time
-import io
 import asyncio
 import hashlib
 import edge_tts
 from datetime import datetime
 from dotenv import load_dotenv
-from ai_engine import GrammarBot
+from ai_engine import GrammarBot, VALID_MODES
 from functools import wraps
 
 load_dotenv()
 
-app = Flask(__name__, static_folder='static')
-
-# SECURE: Use environment variable, fallback to dev key only if missing
+app = Flask(__name__, static_folder="static")
 app.secret_key = os.environ.get("FLASK_SECRET", "dev_fallback_supernova_secret")
 
-# Initialize AI Engine
 ai = GrammarBot()
 
-# --- 1. CORS ENABLED (For Mobile App Support) ---
+OFFLINE_MODE = os.environ.get("OFFLINE_MODE", "false").lower() in ("1", "true", "yes")
+DAILY_WORD_FILE = "daily_word_cache.json"
+
+# Ensure writable audio cache at startup (Docker-friendly)
+AUDIO_CACHE_DIR = os.path.join(app.static_folder, "audio_cache")
+os.makedirs(AUDIO_CACHE_DIR, exist_ok=True)
+
+
+def get_json_data():
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
 @app.after_request
 def after_request(response):
-    response.headers.add('Access-Control-Allow-Origin', '*')
-    response.headers.add('Access-Control-Allow-Headers', 'Content-Type,Authorization')
-    response.headers.add('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS')
+    response.headers.add("Access-Control-Allow-Origin", "*")
+    response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
+    response.headers.add("Access-Control-Allow-Methods", "GET,PUT,POST,DELETE,OPTIONS")
     return response
 
-# --- 2. ENHANCED RATE LIMITER ---
+
 request_log = {}
+
 
 def rate_limiter(limit=20, window=60, key_prefix="rl_"):
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
-            # Use user ID if logged in, else IP
-            identifier = session.get('user_id', request.remote_addr)
+            identifier = session.get("user_id", request.remote_addr)
             cache_key = f"{key_prefix}_{identifier}"
-            
             current_time = time.time()
-            
-            # Initialize or clean old requests
+
             if cache_key not in request_log:
                 request_log[cache_key] = []
-            
-            # Remove old timestamps
+
             request_log[cache_key] = [
-                t for t in request_log[cache_key] 
-                if current_time - t < window
+                t for t in request_log[cache_key] if current_time - t < window
             ]
-            
-            # Check limit
+
             if len(request_log[cache_key]) >= limit:
                 return jsonify({
                     "error": "Rate limit exceeded",
@@ -63,160 +66,176 @@ def rate_limiter(limit=20, window=60, key_prefix="rl_"):
                     "conversational_reply": "You are speaking a bit too fast! Please wait a moment.",
                     "improved_version": "Rate limit exceeded.",
                     "score": 0,
-                    "native_explanation": "System Cooldown Active"
+                    "native_explanation": "System Cooldown Active",
                 }), 429
-            
-            # Log request
+
             request_log[cache_key].append(current_time)
-            
             return f(*args, **kwargs)
+
         return decorated_function
+
     return decorator
 
-# --- 3. DAILY WORD CACHING LOGIC ---
-DAILY_WORD_FILE = "daily_word_cache.json"
 
 def get_daily_word_smart():
     today_str = datetime.now().strftime("%Y-%m-%d")
-    
-    # A. Try to load from cache
+
     if os.path.exists(DAILY_WORD_FILE):
         try:
-            with open(DAILY_WORD_FILE, 'r') as f:
+            with open(DAILY_WORD_FILE, "r") as f:
                 data = json.load(f)
-                if data.get('date') == today_str:
-                    return data 
-        except:
-            pass 
+                if data.get("date") == today_str:
+                    return data
+        except (json.JSONDecodeError, OSError):
+            pass
 
-    # B. Cache expired? Fetch from AI
+    fallback = {
+        "word": "Resilience",
+        "meaning": "The capacity to recover quickly from difficulties.",
+        "example": "She showed great resilience after the setback.",
+        "date": today_str,
+    }
+
+    if not ai.is_available:
+        return fallback
+
     try:
-        prompt = "Give me one sophisticated English word, its definition, and a short example. JSON format: {'word': '...', 'meaning': '...', 'example': '...'}"
+        prompt = (
+            "Give one useful English vocabulary word for intermediate learners, "
+            "its clear definition, and a natural example sentence. "
+            'Return JSON: {"word": "...", "meaning": "...", "example": "..."}'
+        )
         response = ai.client.chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
-            model="llama-3.1-8b-instant",
-            response_format={"type": "json_object"}
+            model=ai.model_id,
+            response_format={"type": "json_object"},
         )
         new_word = json.loads(response.choices[0].message.content)
-        new_word['date'] = today_str 
-        
-        with open(DAILY_WORD_FILE, 'w') as f:
+        new_word["date"] = today_str
+
+        with open(DAILY_WORD_FILE, "w") as f:
             json.dump(new_word, f)
-            
+
         return new_word
     except Exception as e:
         print(f"Daily Word Error: {e}")
-        return {"word": "Resilience", "meaning": "The capacity to recover quickly from difficulties.", "example": "She showed great resilience."}
+        return fallback
 
-# --- ROUTES ---
 
-@app.route('/')
-def dashboard():
-    word_data = get_daily_word_smart()
-    return render_template('dashboard.html', daily_word=word_data)
+def build_analyze_response(data):
+    text = data.get("text", "")
+    mode = data.get("mode", "conversation")
+    native_lang = data.get("native_lang", "Hindi")
+    history = data.get("history", [])
 
-@app.route('/practice/<mode>')
-def practice(mode):
-    return render_template('speaking.html', mode=mode)
-
-@app.route('/api/start', methods=['POST'])
-def start_session():
-    data = request.json
-    mode = data.get('mode', 'conversation')
-    native_lang = data.get('native_lang', 'Hindi')
-    reply = ai.generate_intro(mode, native_lang)
-    return jsonify({"reply": reply})
-
-# OFFLINE MODE FLAG
-OFFLINE_MODE = False
-
-@app.route('/api/analyze', methods=['POST'])
-@rate_limiter(limit=20, window=60)
-def analyze():
-    if OFFLINE_MODE:
-        # Fallback response
-        data = request.json
-        text = data.get('text', '')
+    if OFFLINE_MODE or not ai.is_available:
         import random
+
         responses = [
             "That's interesting. Tell me more.",
             "Good point! How would you say that differently?",
             "I understand. What happened next?",
-            "Great! Let's continue practicing."
+            "Great! Let's continue practicing.",
         ]
         return jsonify({
             "conversational_reply": random.choice(responses),
-            "improved_version": text,
-            "score": 85,
-            "native_explanation": "Practice mode active (Offline)"
+            "improved_version": text or "No input received.",
+            "score": 85 if text.strip() else 0,
+            "native_explanation": "Practice mode active (Offline)",
         })
 
-    data = request.json
-    text = data.get('text', '')
-    mode = data.get('mode', 'conversation')
-    native_lang = data.get('native_lang', 'Hindi')
-    history = data.get('history', [])
-    
     ai_result = ai.analyze(text, history=history, mode=mode, native_lang=native_lang)
-    
-    raw_score = ai_result.get('score', '0')
+
+    raw_score = ai_result.get("score", "0")
     try:
-        match = re.search(r'\d+', str(raw_score))
+        match = re.search(r"\d+", str(raw_score))
         num = int(match.group()) if match else 0
-        if num <= 10: num *= 10
+        if num <= 10:
+            num *= 10
         score_val = min(100, num)
-    except:
+    except (TypeError, ValueError):
         score_val = 0
 
-    response = {
-        "conversational_reply": ai_result.get('reply'),
-        "improved_version": ai_result.get('corrected'),
+    corrections = ai_result.get("corrections", [])
+    if isinstance(corrections, list):
+        native_explanation = " • ".join(str(c) for c in corrections if c)
+    else:
+        native_explanation = str(corrections) if corrections else ""
+
+    return jsonify({
+        "conversational_reply": ai_result.get("reply"),
+        "improved_version": ai_result.get("corrected"),
         "score": score_val,
-        "native_explanation": " • ".join(ai_result.get('corrections', []))
-    }
-    
-    return jsonify(response)
+        "native_explanation": native_explanation,
+    })
 
-# Endpoint alias for frontend compatibility
-@app.route('/api/analyze_text', methods=['POST'])
-def analyze_text():
-    return analyze()
 
-# --- HYBRID AUDIO ENDPOINT (Smart Cache + Streaming) ---
-@app.route('/api/speak', methods=['POST'])
+@app.route("/")
+def dashboard():
+    word_data = get_daily_word_smart()
+    return render_template("dashboard.html", daily_word=word_data)
+
+
+@app.route("/practice/<mode>")
+def practice(mode):
+    if mode not in VALID_MODES:
+        return render_template("speaking.html", mode="conversation"), 404
+    return render_template("speaking.html", mode=mode)
+
+
+@app.route("/test")
+def test_page():
+    return render_template("test.html")
+
+
+@app.route("/api/start", methods=["POST"])
+def start_session():
+    data = get_json_data()
+    mode = data.get("mode", "conversation")
+    if mode not in VALID_MODES:
+        mode = "conversation"
+    native_lang = data.get("native_lang", "Hindi")
+    reply = ai.generate_intro(mode, native_lang)
+    return jsonify({"reply": reply})
+
+
+@app.route("/api/analyze", methods=["POST"])
+@app.route("/api/analyze_text", methods=["POST"])
+@rate_limiter(limit=20, window=60)
+def analyze():
+    data = get_json_data()
+    if not data.get("text", "").strip():
+        return jsonify({
+            "conversational_reply": "I didn't catch that. Please try speaking again.",
+            "improved_version": "",
+            "score": 0,
+            "native_explanation": "No speech detected",
+        }), 400
+    return build_analyze_response(data)
+
+
+@app.route("/api/speak", methods=["POST"])
+@rate_limiter(limit=30, window=60, key_prefix="tts")
 def speak_text():
-    data = request.json
-    text = data.get('text', '')
-    if not text: return jsonify({"error": "No text provided"}), 400
+    data = get_json_data()
+    text = data.get("text", "").strip()
+    if not text:
+        return jsonify({"error": "No text provided"}), 400
 
-    # 1. Check Disk Cache (Instant Reply for repeated phrases)
-    text_hash = hashlib.md5(text.encode('utf-8')).hexdigest()
-    cache_dir = os.path.join(app.static_folder, 'audio_cache')
-    os.makedirs(cache_dir, exist_ok=True)
-    # Ensure proper permissions
-    try:
-        os.chmod(cache_dir, 0o755)
-    except:
-        pass
-        
-    cache_path = os.path.join(cache_dir, f"{text_hash}.mp3")
+    text_hash = hashlib.md5(text.encode("utf-8")).hexdigest()
+    cache_path = os.path.join(AUDIO_CACHE_DIR, f"{text_hash}.mp3")
 
     if os.path.exists(cache_path):
-        # Serve directly from disk (Zero processing latency)
         return send_file(cache_path, mimetype="audio/mpeg")
 
-    # 2. Decide: Cache (Short) or Stream (Long)
     is_short_phrase = len(text) < 100
 
     if is_short_phrase:
-        # Generate full file, save to disk, then send
         async def generate_and_save():
-            voice = "en-US-AriaNeural"
-            communicate = edge_tts.Communicate(text, voice)
+            communicate = edge_tts.Communicate(text, "en-US-AriaNeural")
             await communicate.save(cache_path)
 
         try:
-            # Create a fresh loop for this sync call
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             loop.run_until_complete(generate_and_save())
@@ -224,17 +243,13 @@ def speak_text():
             return send_file(cache_path, mimetype="audio/mpeg")
         except Exception as e:
             print(f"Cache Gen Error: {e}")
-            # Fallback to streaming if save fails
-            pass
 
-    # 3. Stream Audio (Fallback or Long Text)
     def generate_audio_stream():
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         try:
-            voice = "en-US-AriaNeural"
-            communicate = edge_tts.Communicate(text, voice)
-            
+            communicate = edge_tts.Communicate(text, "en-US-AriaNeural")
+
             async def stream_chunks():
                 async for chunk in communicate.stream():
                     if chunk["type"] == "audio":
@@ -252,9 +267,12 @@ def speak_text():
 
     return Response(generate_audio_stream(), mimetype="audio/mpeg")
 
-@app.route('/static/<path:filename>')
+
+@app.route("/static/<path:filename>")
 def serve_static(filename):
     return send_from_directory(app.static_folder, filename)
 
-if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=7860)
+
+if __name__ == "__main__":
+    debug = os.environ.get("FLASK_DEBUG", "false").lower() in ("1", "true", "yes")
+    app.run(debug=debug, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)))

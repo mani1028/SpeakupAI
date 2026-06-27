@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+.env
+daily_word_cache.json
+static/audio_cache/
