@@ -177,7 +177,7 @@ This app is configured for [Vercel](https://vercel.com) serverless deployment.
 | `GROQ_API_KEY` | **Yes** | Groq API key for AI responses |
 | `FLASK_SECRET` | Recommended | Random secret string for Flask sessions |
 
-3. Deploy. Vercel uses `api/index.py` as the WSGI entry point via `vercel.json`.
+3. Deploy. Vercel auto-detects the Flask app from `app.py` at the project root.
 
 ### Vercel notes
 
@@ -209,9 +209,9 @@ Rate limits: 20 analyze requests/minute, 30 TTS requests/minute per IP.
 
 ```
 speakupai/
-├── app.py                  # Flask routes and API
-├── api/index.py            # Vercel serverless entry point
-├── vercel.json             # Vercel routing and function config
+├── app.py                  # Flask routes and API (Vercel entry point)
+├── pyproject.toml          # Vercel Python entrypoint config
+├── vercel.json             # Vercel project config
 ├── ai_engine.py            # Groq AI logic and prompts
 ├── requirements.txt        # Python dependencies
 ├── daily_word_cache.json   # Cached Word of the Day (auto-created)

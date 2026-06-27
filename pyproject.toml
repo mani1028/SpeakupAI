@@ -1,0 +1,14 @@
+[project]
+name = "speakup-ai"
+version = "1.0.0"
+requires-python = ">=3.9"
+dependencies = [
+    "flask>=3.0,<4.0",
+    "python-dotenv",
+    "groq",
+    "werkzeug",
+    "edge-tts",
+]
+
+[tool.vercel]
+entrypoint = "app:app"
