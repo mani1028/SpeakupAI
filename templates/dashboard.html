@@ -7,8 +7,8 @@
     <header class="header">
         <div class="logo">✨ SpeakUp</div>
         <div class="stats-bar">
-            <div class="stat-badge">🔥 12</div>
-            <div class="stat-badge">💎 840</div>
+            <div class="stat-badge" id="streak-count">🔥 0</div>
+            <div class="stat-badge" id="gems-count">💎 0</div>
         </div>
     </header>
 
@@ -112,6 +112,15 @@
     // Init Language
     const saved = localStorage.getItem('sn_native_lang');
     if(saved) document.getElementById('native-lang').value = saved;
+
+    // Sync gems & streak from localStorage
+    function syncStats() {
+        const gems = parseInt(localStorage.getItem('sn_gems') || '0', 10);
+        const streak = parseInt(localStorage.getItem('sn_streak') || '0', 10);
+        document.getElementById('gems-count').textContent = '💎 ' + gems;
+        document.getElementById('streak-count').textContent = '🔥 ' + streak;
+    }
+    syncStats();
 
     // --- NEW: Play Full Daily Word Content ---
     async function playDailyWord() {

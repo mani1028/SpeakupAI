@@ -1,103 +1,213 @@
-# **SpeakUp AI \- Your Intelligent English Tutor 🚀**
+# SpeakUp AI — Your Intelligent English Tutor
 
-**SpeakUp AI** is a web-based English learning platform designed to help users improve their speaking, grammar, and vocabulary through interactive AI conversations. Powered by **Groq (Llama 3\)** for ultra-fast text generation and **Edge TTS** for realistic neural voice output.
+SpeakUp AI is a web-based English learning platform that helps you improve speaking, grammar, and vocabulary through interactive AI conversations. It uses **Groq (Llama 3.1)** for fast feedback and **Edge TTS** for natural voice responses.
 
-*(Replace with an actual screenshot of your app)*
+## Key Features
 
-## **✨ Key Features**
+- **Real-time conversation practice** — Chat with SpeakUp, your AI tutor, who corrects grammar and suggests better phrasing.
+- **Neural text-to-speech** — Hear responses in a natural English voice (Microsoft Edge TTS).
+- **Word of the Day** — Daily vocabulary with definition, example, and pronunciation.
+- **Five practice modes** — Coffee Chat, Email Assist, Job Interview, Reflex Drill, and Topic Talk.
+- **Mobile-first design** — Responsive layout optimized for phone browsers.
+- **Smart caching** — Daily word cache, TTS audio cache, and API response cache to reduce latency and cost.
 
-* **🎙️ Real-Time Conversation Practice:** Chat with "Nova," your AI tutor, who corrects your grammar instantly.  
-* **🔊 Neural Text-to-Speech:** Hear responses in a high-quality, human-like voice (powered by Edge TTS).  
-* **🧠 "Word of the Day":** Daily vocabulary building with definitions, examples, and pronunciation.  
-* **📝 Specialized Modes:**  
-  * **Coffee Chat:** Casual conversation practice.  
-  * **Job Interview:** Mock HR interview questions and feedback.  
-  * **Email Drafter:** Convert spoken notes into professional emails.  
-  * **Reflex Drill:** Speed translation exercises.  
-  * **Topic Talk:** 1-minute speech practice on specific topics.  
-* **📱 Mobile-First Design:** Fully responsive layout that works like a native app on mobile browsers.  
-* **⚡ Ultra-Fast & Efficient:** Optimized with aggressive caching, rate limiting, and request queuing to minimize API costs and latency.
+## Feature Usage
 
-## **🛠️ Tech Stack**
+### 1. Setup
 
-* **Backend:** Python, Flask  
-* **AI Engine:** Groq API (Llama 3.1 8b Instant)  
-* **Text-to-Speech:** edge-tts (Microsoft Edge Neural Voice)  
-* **Frontend:** HTML5, CSS3 (Mobile Responsive), Vanilla JavaScript  
-* **Storage:** Local JSON Caching (for daily words), File System (for audio cache)
+1. Install dependencies and add your `GROQ_API_KEY` to a `.env` file (see [Installation](#installation--setup)).
+2. Run the app and open `http://localhost:7860` in **Chrome or Edge** (required for microphone speech recognition).
+3. Allow microphone access when prompted.
 
-## **🚀 Installation & Setup**
+### 2. Dashboard
 
-### **Prerequisites**
+When you land on the home page:
 
-* Python 3.9+  
-* A [Groq API Key](https://console.groq.com/) (Free beta available)
+| Area | What it does |
+|------|----------------|
+| **Word of the Day** | Tap the speaker icon to hear the word, definition, and example read aloud. |
+| **Native language** | Select your language (Hindi, Telugu, Tamil, Spanish, French). This helps the AI tailor Reflex Drill and explanations. Saved in your browser. |
+| **Gems & streak** | Earn **5 gems** per response with a score above 70. Your **daily streak** increases when you practice on consecutive days. |
+| **Mode cards** | Tap a card to start that practice mode. |
 
-### **1\. Clone the Repository**
+### 3. Practice flow (all modes)
 
-git clone \[https://github.com/yourusername/SpeakUp-AI-Tutor.git\](https://github.com/yourusername/SpeakUp-AI-Tutor.git)  
-cd SpeakUp-AI-Tutor
+Every mode follows the same voice loop:
 
-### **2\. Create a Virtual Environment**
+```
+Dashboard → Pick mode → AI intro → Tap mic → Speak → AI analyzes → Voice reply + feedback
+```
 
-python \-m venv venv  
-\# Windows  
-venv\\Scripts\\activate  
-\# Mac/Linux  
+1. **Start** — The AI sends a mode-specific welcome message and speaks it aloud.
+2. **Speak** — Tap the microphone, say your sentence, and tap again to stop (or wait for auto-stop).
+3. **Feedback panel** — Shows your score (0–100), a better version of your sentence, and grammar tips.
+4. **Continue** — Tap the mic again for the next turn. Tap **Back** to return to the dashboard.
+
+**Status labels:** `Listening...` → `Thinking...` → `Streaming Voice...` → `Tap to Reply`
+
+### 4. Practice modes
+
+#### Coffee Chat (`conversation`)
+
+- **Purpose:** Casual English conversation with gentle grammar correction.
+- **How to use:** Answer naturally — e.g., talk about your day, hobbies, or plans.
+- **AI behavior:** Responds conversationally and shows an improved version of your sentence when needed.
+
+#### Email Assist (`email_drafter`)
+
+- **Purpose:** Turn spoken notes into a professional email.
+- **How to use:** Say who you're emailing and what you want to say — e.g., *"Email my manager that I need Friday off."*
+- **AI behavior:** Returns a full email draft in the **Better Way** panel and coaching notes in the chat.
+
+#### Job Interview (`job_interview`)
+
+- **Purpose:** Mock HR interview with grammar feedback.
+- **How to use:** Answer interview questions as you would in a real interview.
+- **AI behavior:** Scores your answer, suggests a polished version, gives brief feedback, and asks the next question.
+
+#### Reflex Drill (`reflex_drill`)
+
+- **Purpose:** Speed translation from your native language to English.
+- **How to use:** The AI gives a sentence in your selected native language; you speak the English translation.
+- **AI behavior:** Checks your translation, shows the best version, and gives the next sentence to translate.
+
+#### Topic Talk (`topic_talk`)
+
+- **Purpose:** One-minute speech practice on any topic.
+- **How to use:** Pick a topic (e.g., your hometown, a book, your job) and speak for about a minute.
+- **AI behavior:** Evaluates fluency and vocabulary (not the topic itself), polishes your speech, and asks a follow-up question.
+
+### 5. Scoring & rewards
+
+| Score | Meaning |
+|-------|---------|
+| **80–100** | Strong — few or no errors |
+| **60–79** | Good — minor improvements suggested |
+| **Below 60** | Needs work — review the Better Way panel |
+
+- **Gems:** +5 gems when score > 70 (stored in browser localStorage).
+- **Streak:** +1 day when you practice on consecutive calendar days.
+
+### 6. Browser & device notes
+
+- **Supported:** Chrome, Edge (desktop and mobile) — Web Speech API required.
+- **Limited:** Firefox and Safari may not support speech recognition.
+- **Debug page:** Visit `/test` to check microphone, speech recognition, and API connectivity.
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|------------|
+| Backend | Python, Flask |
+| AI | Groq API (Llama 3.1 8B Instant) |
+| TTS | edge-tts (en-US-AriaNeural) |
+| Frontend | HTML5, CSS3, Vanilla JavaScript |
+| Storage | JSON file cache (daily word), disk cache (TTS audio) |
+
+## Installation & Setup
+
+### Prerequisites
+
+- Python 3.9+
+- A [Groq API key](https://console.groq.com/) (free tier available)
+- Chrome or Edge browser for voice input
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/mani1028/speakupai.git
+cd speakupai
+```
+
+### 2. Create a virtual environment
+
+```bash
+python -m venv venv
+
+# Windows
+venv\Scripts\activate
+
+# Mac/Linux
 source venv/bin/activate
+```
 
-### **3\. Install Dependencies**
+### 3. Install dependencies
 
-pip install \-r requirements.txt
+```bash
+pip install -r requirements.txt
+```
 
-### **4\. Configure Environment Variables**
+### 4. Configure environment variables
 
-Create a .env file in the root directory:
+Create a `.env` file in the project root:
 
-GROQ\_API\_KEY=gsk\_your\_groq\_api\_key\_here  
-FLASK\_SECRET=your\_random\_secret\_key\_here
+```env
+GROQ_API_KEY=gsk_your_groq_api_key_here
+FLASK_SECRET=your_random_secret_key_here
+FLASK_DEBUG=false
+OFFLINE_MODE=false
+```
 
-### **5\. Run the Application**
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `GROQ_API_KEY` | Yes (for AI) | Groq API key. Without it, the app starts but AI returns fallback messages. |
+| `FLASK_SECRET` | Recommended | Flask session secret for production. |
+| `FLASK_DEBUG` | No | Set `true` for development auto-reload. |
+| `OFFLINE_MODE` | No | Set `true` to use canned responses without calling Groq. |
 
+### 5. Run the application
+
+```bash
 python app.py
+```
 
-Open your browser and navigate to http://localhost:7860 (or the port shown in your terminal).
+Open `http://localhost:7860` in Chrome or Edge.
 
-## **🐳 Docker Support**
+## Docker Support
 
-You can also run SpeakUp AI using Docker:
+```bash
+docker build -f dockerfile -t speakup-ai .
+docker run -p 7860:7860 --env-file .env speakup-ai
+```
 
-\# Build the image  
-docker build \-t speakup-ai .
+## API Reference
 
-\# Run the container  
-docker run \-p 7860:7860 \--env-file .env speakup-ai
+| Endpoint | Method | Body | Description |
+|----------|--------|------|-------------|
+| `/api/start` | POST | `{ "mode", "native_lang" }` | Mode-specific intro message |
+| `/api/analyze` | POST | `{ "text", "mode", "native_lang", "history" }` | Grammar analysis and reply |
+| `/api/analyze_text` | POST | Same as `/api/analyze` | Alias for compatibility |
+| `/api/speak` | POST | `{ "text" }` | Returns MP3 audio (Edge TTS) |
 
-## **📂 Project Structure**
+Rate limits: 20 analyze requests/minute, 30 TTS requests/minute per IP.
 
-speak/  
-├── app.py              \# Main Flask application  
-├── ai\_engine.py        \# Logic for interacting with Groq API  
-├── requirements.txt    \# Python dependencies  
-├── daily\_word\_cache.json \# Cache for Word of the Day  
-├── static/             \# Static assets (CSS, JS, Audio)  
-│   ├── css/  
-│   ├── js/  
-│   └── audio\_cache/    \# Generated TTS audio files  
-└── templates/          \# HTML Templates (Jinja2)
+## Project Structure
 
-## **🤝 Contributing**
+```
+speakupai/
+├── app.py                  # Flask routes and API
+├── ai_engine.py            # Groq AI logic and prompts
+├── requirements.txt        # Python dependencies
+├── daily_word_cache.json   # Cached Word of the Day (auto-created)
+├── dockerfile              # Docker build file
+├── static/
+│   ├── css/style.css
+│   ├── js/app.js           # Voice UI and API client
+│   ├── sw.js               # Service worker (optional PWA)
+│   └── audio_cache/        # Generated TTS files (auto-created)
+└── templates/
+    ├── layout.html
+    ├── dashboard.html      # Home page
+    ├── speaking.html       # Practice screen
+    └── test.html           # Browser compatibility tests
+```
 
-Contributions are welcome\! Please feel free to submit a Pull Request.
+## Contributing
 
-1. Fork the project  
-2. Create your feature branch (git checkout \-b feature/AmazingFeature)  
-3. Commit your changes (git commit \-m 'Add some AmazingFeature')  
-4. Push to the branch (git push origin feature/AmazingFeature)  
-5. Open a Pull Request
+Contributions are welcome. Please open a Pull Request with a clear description of your changes.
 
-## **📄 License**
+## License
 
-This project is licensed under the MIT License \- see the LICENSE file for details.
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
 
-*Built with ❤️ for English learners everywhere.*
+Built for English learners everywhere.
