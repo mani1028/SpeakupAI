@@ -1,0 +1,62 @@
+{
+  "beginner": [
+    {
+      "format": "{} lined up {} {}.",
+      "words": [
+        ["Rory", "Riley", "Laura", "Larry", "Lara"],
+        ["red", "round", "little", "long", "large"],
+        ["rollers", "rulers", "ribbons", "ladders", "lanterns"]
+      ],
+      "hint": "Say the first two words slowly. For L, touch your tongue to the ridge behind your upper teeth. Keep it off the ridge for R."
+    },
+    {
+      "format": "{} set {} {} on the shelf.",
+      "words": [
+        ["Sheila", "Sam", "Sasha", "Seth", "Sally"],
+        ["shiny", "small", "silver", "six", "seven"],
+        ["shells", "saucers", "shoes", "ships", "sieves"]
+      ],
+      "hint": "Compare the S in “set” with the SH in “shelf.” Round your lips slightly for SH."
+    }
+  ],
+  "intermediate": [
+    {
+      "format": "{} packed {} {} and checked the black backpack.",
+      "words": [
+        ["Jack", "Pip", "Beck", "Pat", "Brent"],
+        ["bright", "blue", "black", "big", "bronze"],
+        ["clips", "caps", "cups", "knots", "blocks"]
+      ],
+      "hint": "Pause after the first object. Keep the final sounds in “packed,” “checked,” and “backpack” distinct."
+    },
+    {
+      "format": "{} found {} {} hidden under a thick bath mat.",
+      "words": [
+        ["Theo", "Beth", "Ruth", "Heather", "Gareth"],
+        ["three", "thirteen", "thirty", "four", "a stack of"],
+        ["thin threads", "thick thimbles", "thorny stems", "cloth patches", "thumb-sized shells"]
+      ],
+      "hint": "Let air pass gently between your tongue and upper teeth for the TH in “thick.”"
+    }
+  ],
+  "advanced": [
+    {
+      "format": "{} rarely reroutes {} {} along the rural railway before lunch.",
+      "words": [
+        ["Riley", "Laura", "Lara", "Rory", "Loren"],
+        ["red", "royal", "long", "little", "local"],
+        ["railcars", "railway vans", "locomotives", "luggage trains", "railway trolleys"]
+      ],
+      "hint": "Practice “rarely reroutes” and “rural railway” separately, then join the whole line."
+    },
+    {
+      "format": "{} showed {} {} to six seaside shopkeepers sharing a narrow shelf.",
+      "words": [
+        ["Sheila", "Sasha", "Sam", "Sally", "Shawn"],
+        ["shiny", "silver", "small", "six", "seven"],
+        ["shells", "ships", "saucers", "shoes", "shell-shaped spoons"]
+      ],
+      "hint": "Pause after the first object phrase. Keep the S sounds in “six seaside” separate from the SH sounds in “shopkeepers sharing.”"
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 import unittest
+from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
 
 import app
 from ai_engine import validate_feedback
-from learning import CATALOG, LANGUAGES, LEVELS, TASKS, public_task
+from learning import CATALOG, LANGUAGES, LEVELS, TASKS, daily_phrase, daily_twister, public_task
 
 
 class LearningTests(unittest.TestCase):
@@ -62,6 +63,38 @@ class LearningTests(unittest.TestCase):
         }).json
         self.assertEqual(data["status"], "self_check")
         self.assertIsNone(data["score"])
+
+    def test_today_shows_both_daily_activities_and_rotates_them(self):
+        first = date(2026, 1, 1)
+        next_day = first + timedelta(days=1)
+        self.assertNotEqual(daily_phrase(first)["word"], daily_phrase(next_day)["word"])
+        self.assertNotEqual(daily_twister(first)["id"], daily_twister(next_day)["id"])
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="daily-word-dialog"', page)
+        self.assertIn('id="daily-twister-dialog"', page)
+        self.assertIn(daily_phrase()["word"], page)
+        self.assertIn(daily_twister()["prompt"], page)
+
+    def test_dynamic_twisters_are_stable_for_the_day_and_vary_by_date(self):
+        first = date(2026, 1, 1)
+        self.assertEqual(daily_twister(first), daily_twister(first))
+        lines = {daily_twister(first + timedelta(days=offset))["prompt"] for offset in range(90)}
+        self.assertEqual(len(lines), 90)
+
+    def test_requesting_another_twister_keeps_level_and_changes_prompt(self):
+        for level in LEVELS:
+            prompts = set()
+            variant = 0
+            for _ in range(8):
+                response = self.client.get("/api/tongue-twister", query_string={"level": level, "variant": variant})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json["level"], level)
+                self.assertTrue(response.json["hint"])
+                prompts.add(response.json["prompt"])
+                variant = response.json["next_variant"]
+            self.assertEqual(len(prompts), 8)
+        for query in ({"level": "expert"}, {"variant": "-1"}, {"variant": "bad"}, {"variant": "1000"}):
+            self.assertEqual(self.client.get("/api/tongue-twister", query_string=query).status_code, 400)
 
     def test_open_ended_offline_answer_is_not_graded(self):
         with patch.object(app, "OFFLINE_MODE", True):

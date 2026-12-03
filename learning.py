@@ -1,7 +1,9 @@
 import json
 import re
 from datetime import date
+from itertools import product
 from pathlib import Path
+from random import Random
 
 LEVELS = ("beginner", "intermediate", "advanced")
 LANGUAGES = ("English", "Telugu", "Hindi", "Tamil", "Spanish", "French")
@@ -27,6 +29,17 @@ WORDS = (
     ("improve", "Make something better or become better at it.", "Reading aloud helps me improve my speaking."),
 )
 
+TWISTER_PATTERNS = json.loads((Path(__file__).parent / "content" / "twister_patterns.json").read_text(encoding="utf-8"))
+TWISTER_LINES = {}
+for level, patterns in TWISTER_PATTERNS.items():
+    lines = [
+        (pattern["format"].format(*words), pattern["hint"])
+        for pattern in patterns
+        for words in product(*pattern["words"])
+    ]
+    Random(f"speakup-twisters-{level}").shuffle(lines)
+    TWISTER_LINES[level] = lines
+
 
 def daily_phrase(day=None):
     today = day or date.today()
@@ -34,10 +47,20 @@ def daily_phrase(day=None):
     return {"word": word, "meaning": meaning, "example": example}
 
 
-def daily_twister(day=None):
+def daily_twister(day=None, level=None, variant=0):
     today = day or date.today()
-    tasks = LESSONS["tongue_twisters"]["tasks"]
-    return tasks[today.toordinal() % len(tasks)]
+    date_index, daily_level = divmod(today.toordinal(), len(LEVELS))
+    level = level or LEVELS[daily_level]
+    lines = TWISTER_LINES[level]
+    index = (date_index + variant) % len(lines)
+    prompt, hint = lines[index]
+    return {
+        "id": f"{level}-{index}",
+        "level": level,
+        "prompt": prompt,
+        "hint": hint,
+        "next_variant": (variant + 1) % len(lines),
+    }
 
 
 def option(value, choices, default):

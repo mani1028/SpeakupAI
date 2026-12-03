@@ -27,7 +27,7 @@ On Vercel, set the same environment variables in the project settings. Flask rem
 
 | Screen | What it does |
 |---|---|
-| Today | Recommends an unfinished lesson, an exercise due for review, or a lesson that fits your goal. |
+| Today | Recommends the next lesson and offers a daily word and tongue twister with examples and audio. |
 | Practice | Offers Everyday English, Job Interview, Email Assist, Translation Drill, Topic Talk, Listening Practice, and Tongue Twisters. |
 | Progress | Shows completed lessons, practice days, saved corrections and review dates. |
 | Settings | Sets your goal, level, explanation language, and audio speed. |
@@ -35,6 +35,7 @@ On Vercel, set the same environment variables in the project settings. Flask rem
 Microphone input depends on browser speech support and permission. Review and edit the transcript before submitting. Audio uses an available browser voice or the Edge TTS integration. Translations show their source text. Listening exercises offer a transcript for assisted practice. The optional Topic Talk timer leaves the answer available after one minute.
 
 Tongue Twisters focus on clear sounds. Listen slowly or at normal speed and repeat each line aloud three times. Repetitions are self-reported and count as practice.
+On Today, the daily twister and the **Another twister** button generate lines from the sound-focused patterns in [content/twister_patterns.json](content/twister_patterns.json).
 
 Guest settings and progress stay in the current browser. The app sends your answer and a short portion of the current lesson context to Groq when it needs open-ended feedback. The server does not keep an answer history. Only corrections you save appear in Progress. Browser speech recognition may use a service provided by the browser.
 

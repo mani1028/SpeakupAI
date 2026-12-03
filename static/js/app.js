@@ -112,12 +112,71 @@ function setupDailyDialogs() {
                     ? readProgress().settings.slowAudio : slow === 'true');
             });
         }
+        if (dialog.id === 'daily-twister-dialog') setupTwisterGenerator(dialog, dialogPlayer);
     }
     return () => {
         for (const dialog of dialogs) {
             if (dialog.open) dialog.close();
         }
     };
+}
+
+function setupTwisterGenerator(dialog, dialogPlayer) {
+    const button = byId('another-twister');
+    const label = byId('daily-twister-label');
+    const title = byId('daily-twister-title');
+    const hint = byId('daily-twister-hint');
+    const status = byId('twister-status');
+    const audioButtons = dialog.querySelectorAll('[data-play]');
+    const {level, variant: initialVariant} = dialog.dataset;
+    const initial = {label: label.textContent, prompt: title.textContent, hint: hint.textContent};
+    let variant = initialVariant;
+    let request;
+
+    function show(line, heading) {
+        dialogPlayer.stop();
+        label.textContent = heading;
+        title.textContent = line.prompt;
+        hint.textContent = line.hint;
+        for (const audioButton of audioButtons) audioButton.dataset.play = line.prompt;
+    }
+
+    button.addEventListener('click', async () => {
+        const controller = new AbortController();
+        request = controller;
+        button.disabled = true;
+        status.textContent = 'Finding another twister…';
+        const timeout = setTimeout(() => controller.abort(), 6000);
+        try {
+            const query = new URLSearchParams({level, variant});
+            const response = await fetch('/api/tongue-twister?' + query, {signal: controller.signal});
+            if (!response.ok) throw new Error('Could not load a twister');
+            const line = await response.json();
+            if (request !== controller || !dialog.open) return;
+            variant = line.next_variant;
+            show(line, 'Tongue twister practice · ' + level[0].toUpperCase() + level.slice(1));
+            status.textContent = '';
+        } catch {
+            if (request === controller && dialog.open) {
+                status.textContent = 'Could not load another twister. Try again.';
+            }
+        } finally {
+            clearTimeout(timeout);
+            if (request === controller) {
+                request = null;
+                button.disabled = false;
+            }
+        }
+    });
+
+    dialog.addEventListener('close', () => {
+        request?.abort();
+        request = null;
+        variant = initialVariant;
+        status.textContent = '';
+        button.disabled = false;
+        show(initial, initial.label);
+    });
 }
 
 function renderDashboard(cards) {

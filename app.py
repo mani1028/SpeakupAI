@@ -129,6 +129,17 @@ def practice(mode):
     return render_template("speaking.html", lesson=lesson)
 
 
+@app.get("/api/tongue-twister")
+def tongue_twister():
+    level = request.args.get("level")
+    variant = request.args.get("variant", "0")
+    if (level is not None and level not in LEVELS) or not (
+        variant.isascii() and variant.isdecimal() and len(variant) <= 3
+    ):
+        return jsonify(error="Choose a valid tongue twister and try again."), 400
+    return jsonify(daily_twister(level=level, variant=int(variant))), {"Cache-Control": "no-store"}
+
+
 @app.get("/test")
 def test_page():
     return render_template("test.html")

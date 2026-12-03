@@ -94,14 +94,18 @@ blockquote { margin: .8rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .page { max-width: 1120px; margin: auto; padding: clamp(32px, 6vw, 76px) 28px 64px; }
 .page-intro { margin-bottom: clamp(24px, 4vw, 40px); }
 .page-intro p { margin-bottom: 0; color: var(--muted); font-size: clamp(1rem, 2vw, 1.125rem); }
-.today-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; }
+.today-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
 .card {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
 }
-.next-card, .phrase-card { padding: clamp(22px, 4vw, 38px); }
+.next-card, .daily-card { padding: clamp(20px, 2.6vw, 32px); }
 .next-card {
     position: relative;
     isolation: isolate;
@@ -133,8 +137,41 @@ blockquote { margin: .8rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .next-card .button:hover { background: #eaf0ff; }
 .section-label { margin-bottom: .6rem; font-size: .82rem; font-weight: 720; color: var(--blue-dark); }
 .next-card .section-label { color: #dbe6ff; }
-.phrase-card h2 { font-size: 1.9rem; margin: .75rem 0 .4rem; }
-.phrase-card blockquote, .feedback blockquote, .correction-card blockquote {
+.daily-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+.daily-card h2 { font-size: clamp(1.3rem, 2.4vw, 1.7rem); margin: 0; overflow-wrap: anywhere; }
+.daily-card p { margin: 0; }
+.daily-card p:not(.section-label) { color: var(--muted); }
+.daily-card .button { margin-top: auto; }
+.daily-card h2:last-of-type { margin-bottom: 4px; }
+.daily-card-twister { background: #f1f5ff; border-color: #d5e0f8; }
+.daily-dialog {
+    width: min(100% - 32px, 520px);
+    max-height: calc(100% - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 24px 72px #16213635;
+    overscroll-behavior: contain;
+}
+body:has(.daily-dialog[open]) { overflow: hidden; }
+.daily-dialog::backdrop { background: #14203a75; }
+.dialog-content { padding: clamp(20px, 5vw, 32px); }
+.dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dialog-heading .section-label { margin: 0; }
+.dialog-close { width: 44px; min-height: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
+.daily-dialog h2 { font-size: clamp(1.55rem, 4.5vw, 2rem); overflow-wrap: anywhere; }
+.dialog-actions { margin-top: 18px; }
+.daily-dialog .status:not(:empty) { margin: 10px 0 0; }
+.dialog-more { display: inline-flex; align-items: center; gap: .35em; min-height: 44px; }
+.daily-dialog blockquote, .feedback blockquote, .correction-card blockquote {
     border-inline-start: 3px solid #a9bcf8;
     padding: .45rem .75rem;
     background: #f3f6ff;
@@ -229,9 +266,13 @@ textarea { display: block; width: 100%; resize: vertical; margin: 6px 0 12px; pa
 .example-actions .status { margin: 0; }
 #recap-list { padding-left: 22px; margin-bottom: 22px; }
 
+@media (max-width: 870px) {
+    .today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .today-grid .next-card { grid-column: 1 / -1; min-height: 195px; }
+}
+
 @media (max-width: 730px) {
     .lesson-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .today-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {
@@ -239,7 +280,9 @@ textarea { display: block; width: 100%; resize: vertical; margin: 6px 0 12px; pa
     .tabs { order: 3; width: 100%; }
     .tabs a { flex: 1; }
     .page { padding-inline: 16px; }
-    .next-card { min-height: 210px; }
+    .today-grid { grid-template-columns: 1fr; gap: 12px; }
+    .daily-card { gap: 8px; }
+    .daily-card .button { align-self: flex-start; margin-top: 4px; }
     .lesson-grid { grid-template-columns: 1fr; gap: 12px; }
     .stats { gap: 7px; }
     .stats article { padding: 10px; }

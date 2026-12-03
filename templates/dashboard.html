@@ -48,21 +48,26 @@
                 <p class="status" data-dialog-audio role="status"></p>
             </div>
         </dialog>
-        <dialog class="daily-dialog" id="daily-twister-dialog" aria-labelledby="daily-twister-title">
+        <dialog class="daily-dialog" id="daily-twister-dialog" aria-labelledby="daily-twister-title"
+                data-level="{{ daily_twister.level }}" data-variant="{{ daily_twister.next_variant }}">
             <div class="dialog-content">
                 <div class="dialog-heading">
-                    <p class="section-label">Tongue twister of the day · {{ daily_twister.level | capitalize }}</p>
+                    <p class="section-label" id="daily-twister-label">Tongue twister of the day · {{ daily_twister.level | capitalize }}</p>
                     <form method="dialog"><button class="button dialog-close" aria-label="Close tongue twister of the day" autofocus>×</button></form>
                 </div>
-                <h2 id="daily-twister-title">{{ daily_twister.prompt }}</h2>
-                <p>{{ daily_twister.hint }}</p>
+                <h2 id="daily-twister-title" aria-live="polite">{{ daily_twister.prompt }}</h2>
+                <p id="daily-twister-hint">{{ daily_twister.hint }}</p>
                 <p class="muted">Repeat it aloud three times. Speed up when the sounds stay clear.</p>
                 <div class="actions dialog-actions">
                     <button type="button" class="button primary" data-play="{{ daily_twister.prompt }}" data-slow="true">Listen slowly</button>
                     <button type="button" class="button" data-play="{{ daily_twister.prompt }}" data-slow="false">Listen normally</button>
                 </div>
                 <p class="status" data-dialog-audio role="status"></p>
-                <a class="dialog-more" href="{{ url_for('practice', mode='tongue_twisters') }}">More tongue twisters <span aria-hidden="true">→</span></a>
+                <div class="actions dialog-actions">
+                    <button type="button" id="another-twister" class="button">Another twister <span aria-hidden="true">↻</span></button>
+                    <a class="dialog-more" href="{{ url_for('practice', mode='tongue_twisters') }}">Full practice <span aria-hidden="true">→</span></a>
+                </div>
+                <p class="status" id="twister-status" role="status"></p>
             </div>
         </dialog>
         <section class="review-section" aria-labelledby="today-review">
