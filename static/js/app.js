@@ -1,437 +1,537 @@
-document.addEventListener('DOMContentLoaded', () => {
-    
-    // Config
-    const mode = window.APP_MODE || 'conversation';
-    const nativeLang = localStorage.getItem('sn_native_lang') || 'Hindi';
-    let isRecording = false;
-    let recognition;
-    let currentGems = parseInt(localStorage.getItem('sn_gems') || '0', 10);
-    let typingDiv = null;
-    let currentAudio = null; // New variable to track the real voice audio
-    
-    // Request queue for debouncing API calls
-    let requestQueue = [];
-    let isProcessingQueue = false;
-    const API_DEBOUNCE_TIME = 500; // ms
+import {applyResult, localDate, newId, readProgress, saveCorrection, setSettings, skillLabel, updateProgress} from './progress.js';
+import {createPlayer, setupMic} from './voice.js';
 
-    // Elements
-    const micBtn = document.getElementById('mic-btn');
-    const statusText = document.getElementById('status-text');
-    const chatBox = document.getElementById('chat-box');
-    const feedbackPanel = document.getElementById('feedback-panel');
-    const gemsDisplay = document.getElementById('gems-count');
-    const vizContainer = document.getElementById('viz-container');
-    
-    if(gemsDisplay) gemsDisplay.textContent = '💎 ' + currentGems;
+const byId = id => document.getElementById(id);
+const audioStatus = document.querySelector('[data-audio-status]');
+const player = audioStatus ? createPlayer(audioStatus) : null;
+const dashboard = document.querySelector('[data-dashboard]');
+const lesson = document.querySelector('[data-lesson]');
 
-    // Feedback Elements
-    const fbScore = document.getElementById('fb-score');
-    const fbBetter = document.getElementById('fb-better');
-    const fbNative = document.getElementById('fb-native');
-    const fbNativeText = document.getElementById('fb-native-text');
+if (dashboard) setupDashboard();
+if (lesson) setupLesson(lesson.dataset.lesson);
+window.addEventListener('pagehide', () => player?.stop());
 
-    // --- 1. INITIALIZATION ---
-    initSession();
-    setupSpeech();
+function practiceUrl(mode, reviewId) {
+    const path = '/practice/' + encodeURIComponent(mode);
+    return reviewId ? path + '?review=' + encodeURIComponent(reviewId) : path;
+}
 
-    async function initSession() {
-        try {
-            showTyping(true);
-            const res = await fetch('/api/start', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ mode, native_lang: nativeLang })
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+
+async function post(path, data) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+        const response = await fetch(path, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data), signal: controller.signal,
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Please try again.');
+        return result;
+    } catch (error) {
+        if (error.name === 'AbortError') throw new Error('That took too long. Please try again.');
+        if (error instanceof SyntaxError || error instanceof TypeError) {
+            throw new Error('Could not connect. Check your connection and try again.');
+        }
+        throw error;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function setupDashboard() {
+    const lessonCards = JSON.parse(byId('lesson-cards').textContent);
+    const form = byId('settings-form');
+    const closeDailyDialogs = setupDailyDialogs();
+
+    function showView() {
+        closeDailyDialogs();
+        const views = [...document.querySelectorAll('[data-view]')];
+        const current = views.find(view => '#' + view.id === location.hash) || views[0];
+        views.forEach(view => { view.hidden = view !== current; });
+        document.querySelectorAll('.tabs a, .settings-link').forEach(link => {
+            if (link.hash === '#' + current.id) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        });
+        renderDashboard(lessonCards);
+        if (current.id === 'settings') {
+            const settings = readProgress().settings;
+            form.elements.goal.value = settings.goal;
+            form.elements.level.value = settings.level;
+            form.elements.language.value = settings.language;
+            form.elements.slowAudio.checked = settings.slowAudio;
+        }
+    }
+
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        byId('settings-status').textContent = setSettings(form)
+            ? 'Settings saved.' : 'Browser storage is unavailable. Settings are temporary.';
+    });
+    byId('practice-filter').addEventListener('change', event => {
+        document.querySelectorAll('[data-group]').forEach(card => {
+            card.hidden = Boolean(event.target.value && event.target.value !== card.dataset.group);
+        });
+    });
+    window.addEventListener('hashchange', () => {
+        showView();
+        const visibleView = document.querySelector('[data-view]:not([hidden])');
+        const heading = visibleView.querySelector('h1');
+        heading.tabIndex = -1;
+        heading.focus();
+    });
+    window.addEventListener('pageshow', showView);
+    window.addEventListener('pagehide', closeDailyDialogs);
+    showView();
+}
+
+function setupDailyDialogs() {
+    const dialogs = Array.from(document.querySelectorAll('.daily-dialog'));
+    document.querySelectorAll('[data-dialog]').forEach(button => {
+        button.addEventListener('click', () => {
+            const dialog = byId(button.dataset.dialog);
+            if (!dialog.open) dialog.showModal();
+        });
+    });
+    for (const dialog of dialogs) {
+        const dialogPlayer = createPlayer(dialog.querySelector('[data-dialog-audio]'));
+        dialog.addEventListener('close', dialogPlayer.stop);
+        dialog.addEventListener('click', event => {
+            if (event.target === dialog) dialog.close();
+        });
+        for (const button of dialog.querySelectorAll('[data-play]')) {
+            button.addEventListener('click', () => {
+                const {play, slow} = button.dataset;
+                dialogPlayer.play(button, play, 'English', slow === undefined
+                    ? readProgress().settings.slowAudio : slow === 'true');
             });
-            
-            if(!res.ok) throw new Error("Server error");
-            const data = await res.json();
-            
-            showTyping(false);
-            chatBox.innerHTML = ''; 
-            addMessage('ai', data.reply);
-            speak(data.reply);
-        } catch(e) {
-            showTyping(false);
-            console.error("Init failed", e);
-            addMessage('error', "Could not connect to server. Check your connection.");
         }
     }
-
-    // --- 2. QUEUE PROCESSING ---
-    async function processQueue() {
-        if (isProcessingQueue || requestQueue.length === 0) return;
-        
-        isProcessingQueue = true;
-        const { text, resolve, reject } = requestQueue.shift();
-        
-        try {
-            const result = await sendAnalysisRequest(text);
-            resolve(result);
-        } catch (error) {
-            reject(error);
-        } finally {
-            isProcessingQueue = false;
-            // Add slight delay before processing next item to respect rate limits
-            setTimeout(processQueue, API_DEBOUNCE_TIME);
+    return () => {
+        for (const dialog of dialogs) {
+            if (dialog.open) dialog.close();
         }
+    };
+}
+
+function renderDashboard(cards) {
+    const data = readProgress();
+    const lessonHistory = Object.values(data.lessons);
+    const reviews = Object.values(data.reviews).sort((a, b) => a.due.localeCompare(b.due));
+    const due = reviews.filter(review => review.due <= localDate());
+    const session = Object.values(data.sessions)
+        .filter(active => !active.review && active.level === data.settings.level)
+        .sort((a, b) => b.updated - a.updated)[0];
+    const preferredGroup = data.settings.goal === 'Everyday English' ? 'Daily life' : data.settings.goal;
+    const preferred = cards.filter(card => card.group === preferredGroup);
+    const recommended = preferred.find(card => !lessonHistory.some(history =>
+        history.mode === card.mode && history.level === data.settings.level)) || preferred[0] || cards[0];
+    const resume = session && cards.find(card => card.mode === session.mode);
+
+    if (resume) {
+        setNext(resume.title, resume.description, practiceUrl(resume.mode), 'Continue practice');
+    } else if (due.length) {
+        const review = due[0];
+        setNext(skillLabel(review.skill), 'Try a fresh example to practice this skill again.',
+            practiceUrl(review.target.mode, review.target.id), 'Start review');
+    } else {
+        setNext(recommended.title, recommended.description, practiceUrl(recommended.mode), 'Start practice');
     }
 
-    async function sendAnalysisRequest(text) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000); // 15s timeout
-        
+    byId('lessons-count').textContent = lessonHistory.length;
+    byId('days-count').textContent = Object.keys(data.days).length;
+    byId('review-count').textContent = due.length;
+    renderReviews(byId('today-reviews'), due, 'No exercises due today.');
+    renderReviews(byId('all-reviews'), reviews, 'Review exercises will appear after you practice.');
+    const corrections = Object.values(data.corrections);
+    const saved = byId('saved-corrections');
+    saved.replaceChildren();
+    if (!corrections.length) saved.append(element('p', 'Save a correction from a lesson to see it here.', 'muted'));
+    for (const correction of corrections) {
+        const card = element('article', null, 'card correction-card');
+        card.append(element('h3', skillLabel(correction.skill)), element('blockquote', correction.example), element('p', correction.reason));
+        saved.append(card);
+    }
+    const suggestion = byId('level-suggestion');
+    suggestion.hidden = data.settings.level === 'advanced' || Object.keys(data.independent[data.settings.level] || {}).length < 3;
+    if (!suggestion.hidden) suggestion.textContent = 'You’ve answered several exercises independently. Try a higher level in Settings when you’re ready.';
+}
+
+function setNext(title, description, href, text) {
+    byId('next-title').textContent = title;
+    byId('next-description').textContent = description;
+    const link = byId('next-link');
+    link.href = href;
+    const arrow = element('span', '→');
+    arrow.setAttribute('aria-hidden', 'true');
+    link.replaceChildren(text + ' ', arrow);
+}
+
+function renderReviews(container, reviews, emptyMessage) {
+    container.replaceChildren();
+    if (!reviews.length) container.append(element('p', emptyMessage, 'muted'));
+    for (const item of reviews) {
+        const wrapper = element('article', null, 'card review-card');
+        const details = element('div');
+        const dueDate = new Date(item.due + 'T12:00:00');
+        const dueLabel = item.due <= localDate() ? 'Ready now' : dueDate.toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+        details.append(element('h3', skillLabel(item.skill)), element('p', dueLabel, 'muted'));
+        const link = element('a', 'Review', 'button small');
+        link.href = practiceUrl(item.target.mode, item.target.id);
+        link.setAttribute('aria-label', 'Review ' + skillLabel(item.skill));
+        wrapper.append(details, link);
+        container.append(wrapper);
+    }
+}
+
+function setupLesson(mode) {
+    const settings = readProgress().settings;
+    const reviewId = new URLSearchParams(location.search).get('review');
+    const key = [mode, settings.level, reviewId || 'lesson'].join(':');
+    const answer = byId('answer');
+    const form = byId('answer-form');
+    const send = byId('send');
+    const feedback = byId('feedback');
+    const status = byId('answer-status');
+    let session, tasks, task, result, firstMiss;
+    let busy = false;
+    let assisted = false;
+    let answering = false;
+    let retries = 0;
+    let history = [];
+    let attemptId;
+    let audioPlayed = false;
+    let repetitions = 0;
+    const examplePlayer = createPlayer(byId('example-audio-status'));
+    const stopMic = setupMic(byId('mic'), answer, status, () => {
+        player.stop();
+        examplePlayer.stop();
+    });
+    const resetTimer = setupTalkTimer();
+
+    async function load() {
+        byId('lesson-status').textContent = 'Loading your lesson…';
+        byId('reload-lesson').hidden = true;
         try {
-            const res = await fetch('/api/analyze', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    text: text,
-                    mode: mode,
-                    native_lang: nativeLang,
-                    history: getHistory()
-                }),
-                signal: controller.signal
+            const data = await post('/api/start', {
+                mode, level: settings.level, native_lang: settings.language,
+                ...(reviewId ? {review_task_id: reviewId} : {}),
             });
-            
-            clearTimeout(timeoutId);
-            
-            if (!res.ok) {
-                if (res.status === 429) {
-                    throw new Error("Rate limit exceeded. Please wait a moment.");
-                }
-                throw new Error(`API Error: ${res.status}`);
-            }
-            
-            return await res.json();
+            tasks = data.tasks;
+            const saved = readProgress().sessions[key];
+            session = saved && tasks[saved.index]?.id === saved.taskId ? saved : {
+                id: newId(), index: 0, taskId: tasks[0].id, results: [], mode,
+                level: settings.level, review: Boolean(reviewId),
+            };
+            byId('lesson-status').textContent = '';
+            byId('step-top').hidden = false;
+            byId('exercise').hidden = false;
+            if (reviewId) byId('lesson-context').textContent = 'Skill review';
+            renderTask(false);
         } catch (error) {
-            clearTimeout(timeoutId);
-            throw error;
+            byId('lesson-status').textContent = error.message;
+            byId('reload-lesson').hidden = false;
         }
     }
 
-    // --- 3. SPEECH RECOGNITION ---
-    function setupSpeech() {
-        const Speech = window.webkitSpeechRecognition || window.SpeechRecognition;
-        if(!Speech) {
-            addMessage('error', "Microphone not supported in this browser. Please use Chrome/Edge.");
-            micBtn.style.opacity = "0.5";
+    function persist(data) {
+        data.sessions[key] = {...session, updated: Date.now()};
+    }
+
+    function renderTask(focus) {
+        task = tasks[session.index];
+        attemptId = newId();
+        result = null;
+        firstMiss = null;
+        retries = 0;
+        assisted = false;
+        audioPlayed = false;
+        answering = true;
+        player.stop();
+        examplePlayer.stop();
+        stopMic();
+        resetTimer();
+        if (!updateProgress(persist)) byId('lesson-status').textContent = 'Browser storage is unavailable. Progress is temporary.';
+        byId('step-label').textContent = 'Exercise ' + (session.index + 1) + ' of ' + tasks.length;
+        byId('step-progress').max = tasks.length;
+        byId('step-progress').value = session.index + 1;
+        byId('prompt').textContent = task.prompt;
+        const source = byId('source-text');
+        source.textContent = task.source || '';
+        source.hidden = !task.source;
+        source.lang = ({Telugu: 'te', Hindi: 'hi', Tamil: 'ta', Spanish: 'es', French: 'fr'})[task.source_language] || 'en';
+        byId('play-prompt').textContent = task.twister ? 'Listen at normal speed' : task.audio ? 'Play clip' : 'Listen to prompt';
+        byId('play-slow').hidden = !task.twister;
+        byId('show-script').hidden = !task.audio;
+        byId('audio-script').textContent = task.audio || '';
+        byId('hint').textContent = task.hint;
+        for (const name of ['hint', 'script']) {
+            byId(name === 'hint' ? 'hint' : 'audio-script').hidden = true;
+            const button = byId('show-' + name);
+            button.setAttribute('aria-expanded', 'false');
+            button.textContent = name === 'hint' ? 'Show hint' : 'Read transcript';
+        }
+        answer.value = '';
+        status.textContent = '';
+        byId('self-check').hidden = true;
+        byId('save-status').textContent = '';
+        feedback.hidden = true;
+        form.hidden = Boolean(task.twister);
+        byId('repeat-practice').hidden = !task.twister;
+        if (task.twister) resetRepetitions();
+        if (focus) byId('prompt').focus();
+    }
+
+    function toggleSupport(name, targetId, showText, hideText) {
+        const button = byId(name);
+        button.addEventListener('click', () => {
+            const target = byId(targetId);
+            target.hidden = !target.hidden;
+            button.textContent = target.hidden ? showText : hideText;
+            button.setAttribute('aria-expanded', String(!target.hidden));
+            assisted ||= !target.hidden;
+        });
+    }
+
+    byId('play-prompt').addEventListener('click', event => {
+        stopMic();
+        examplePlayer.stop();
+        audioPlayed ||= Boolean(task.audio);
+        player.play(event.currentTarget, task.audio || task.source || task.prompt, task.source_language, !task.twister && settings.slowAudio);
+    });
+    byId('play-slow').addEventListener('click', event => {
+        examplePlayer.stop();
+        player.play(event.currentTarget, task.prompt, 'English', true);
+    });
+    byId('play-example').addEventListener('click', event => {
+        player.stop();
+        examplePlayer.play(event.currentTarget, result.example, 'English', settings.slowAudio);
+    });
+    toggleSupport('show-hint', 'hint', 'Show hint', 'Hide hint');
+    toggleSupport('show-script', 'audio-script', 'Read transcript', 'Hide transcript');
+    byId('reload-lesson').addEventListener('click', load);
+
+    function resetRepetitions() {
+        repetitions = 0;
+        byId('repeat-status').textContent = '0 of 3 repetitions';
+    }
+
+    byId('count-repeat').addEventListener('click', () => {
+        if (!task.twister || !answering) return;
+        repetitions++;
+        if (repetitions < 3) {
+            byId('repeat-status').textContent = repetitions + ' of 3 repetitions';
             return;
         }
-        
-        recognition = new Speech();
-        recognition.lang = 'en-US';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-
-        recognition.onstart = () => {
-            isRecording = true;
-            // CSS handles icon change via this class
-            micBtn.classList.add('listening'); 
-            statusText.textContent = "Listening...";
-            feedbackPanel.classList.remove('visible'); 
-            vizContainer.classList.add('active');
-            startViz();
-        };
-
-        recognition.onend = () => {
-            isRecording = false;
-            micBtn.classList.remove('listening');
-            
-            // Only update status if we aren't in the middle of generating voice
-            if(statusText.textContent === "Listening...") {
-                statusText.textContent = "Processing...";
-            }
-            vizContainer.classList.remove('active');
-            stopViz();
-        };
-
-        recognition.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            if(transcript.trim().length > 0) {
-                handleUserSpeech(transcript);
-            } else {
-                statusText.textContent = "Tap to Speak";
-            }
-        };
-
-        recognition.onerror = (event) => {
-            console.error(event.error);
-            statusText.textContent = "Error: " + event.error;
-        };
-    }
-
-    // --- MIC BUTTON HANDLER (With Debounce) ---
-    micBtn.addEventListener('click', () => {
-        // Prevent rapid clicking (Debounce)
-        if (micBtn.classList.contains('disabled')) return;
-
-        if(isRecording) {
-            recognition.stop();
-        } else {
-            // STOP AI SPEECH IMMEDIATELY when user wants to speak
-            stopAISpeech();
-            recognition.start();
-        }
-
-        // Disable button for 1 second after click to stop spam
-        micBtn.classList.add('disabled');
-        setTimeout(() => micBtn.classList.remove('disabled'), 1000);
+        showFeedback({...task.sample, status: 'practice', outcome: 'practiced'});
     });
 
-    // --- 4. CORE LOGIC ---
-    async function handleUserSpeech(text) {
-        // Basic filter for very short noise
-        if (text.length < 2) return;
-
-        addMessage('user', text);
-        showTyping(true); 
-        statusText.textContent = "Thinking...";
-
-        // Use Queue for API request
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (busy || !answering) return;
+        const text = answer.value.trim();
+        if (!text) {
+            status.textContent = 'Enter an answer to continue.';
+            answer.focus();
+            return;
+        }
+        busy = true;
+        stopMic();
+        resetTimer();
+        byId('self-check').hidden = true;
+        send.disabled = true;
+        byId('mic').disabled = true;
+        answer.readOnly = true;
+        status.textContent = 'Checking your answer…';
         try {
-            const data = await new Promise((resolve, reject) => {
-                requestQueue.push({ text, resolve, reject });
-                processQueue();
+            const response = await post('/api/analyze', {
+                mode, level: settings.level, native_lang: settings.language, task_id: task.id,
+                attempt_id: attemptId, text, history,
             });
-            
-            // Step 2: PREFETCH Audio (Synchronized Output)
-            let audioBlobUrl = null;
-            if(data.conversational_reply) {
-                statusText.textContent = "Streaming Voice..."; // Inform user
-                try {
-                    const audioRes = await fetch('/api/speak', {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({ text: data.conversational_reply })
-                    });
-                    
-                    if(audioRes.ok) {
-                        const blob = await audioRes.blob();
-                        audioBlobUrl = URL.createObjectURL(blob);
-                    }
-                } catch(e) {
-                    console.warn("Audio prefetch failed", e);
-                }
+            showFeedback(response);
+            if (response.status === 'assessed') {
+                history = [...history, {role: 'user', content: text}, {role: 'assistant', content: response.reason}].slice(-4);
             }
-            
-            showTyping(false); // NOW remove dots (Audio is ready)
-            
-            // Step 3: Show Text & Play Audio Simultaneously
-            if(data.conversational_reply) {
-                addMessage('ai', data.conversational_reply);
-                
-                if(audioBlobUrl) {
-                    playAudioDirect(audioBlobUrl); // Play pre-fetched blob
-                } else {
-                    speak(data.conversational_reply); // Fallback
-                }
-            } else {
-                statusText.textContent = "Tap to Reply";
-            }
-
-            // 4. Show Feedback
-            showFeedback(data);
-
-            // 5. Rewards
-            if(data.score > 70) {
-                currentGems += 5;
-                localStorage.setItem('sn_gems', currentGems);
-                if(gemsDisplay) gemsDisplay.textContent = '💎 ' + currentGems;
-                updateStreak();
-            }
-
-        } catch(e) {
-            showTyping(false);
-            console.error(e);
-            
-            let errMsg = "AI connection failed. Please try again.";
-            if (e.message && e.message.includes("Rate limit")) {
-                errMsg = "Please wait a moment before speaking again.";
-            }
-            
-            addMessage('error', errMsg);
-            statusText.textContent = "Tap to Retry";
+        } catch (error) {
+            status.textContent = error.message;
+            byId('self-check').hidden = false;
+        } finally {
+            busy = false;
+            send.disabled = false;
+            byId('mic').disabled = false;
+            answer.readOnly = false;
         }
+    });
+
+    function showFeedback(response) {
+        result = response;
+        if (result.outcome === 'retry') firstMiss ||= result;
+        byId('feedback-title').textContent = {
+            correct: 'That works', retry: 'One thing to try', off_topic: 'Try the exercise',
+            compare: 'Compare with an example', practiced: 'Three repetitions complete',
+        }[result.outcome];
+        byId('example').textContent = result.example;
+        byId('reason').textContent = result.status === 'self_check'
+            ? result.reason + ' This is a sample answer for self-check.' : result.reason;
+        const note = byId('native-note');
+        note.textContent = result.native_explanation || '';
+        note.hidden = !note.textContent;
+        const save = byId('save-example');
+        save.hidden = !['retry', 'compare'].includes(result.outcome);
+        save.disabled = false;
+        save.textContent = 'Save correction';
+        byId('save-status').textContent = '';
+        byId('retry').textContent = task.twister ? 'Practice again' : 'Try again';
+        byId('next-step').hidden = result.outcome === 'off_topic';
+        byId('next-step').textContent = session.index + 1 === tasks.length ? 'Finish lesson' : 'Next exercise';
+        status.textContent = '';
+        answering = false;
+        form.hidden = true;
+        byId('repeat-practice').hidden = true;
+        feedback.hidden = false;
+        byId('feedback-title').focus();
     }
 
-    function showFeedback(data) {
-        const score = data.score || 0;
-        const correction = data.improved_version || "Good job! No major errors.";
-        
-        fbScore.textContent = score;
-        fbScore.style.backgroundColor = score > 80 ? '#10b981' : (score > 60 ? '#f59e0b' : '#ef4444');
-        
-        fbBetter.textContent = correction;
-        
-        if(data.native_explanation && data.native_explanation !== "null") {
-            fbNative.style.display = 'flex';
-            fbNativeText.textContent = data.native_explanation;
+    byId('self-check').addEventListener('click', () => {
+        if (!busy && answering) {
+            showFeedback({...task.sample, status: 'self_check', outcome: 'compare'});
+        }
+    });
+
+    byId('retry').addEventListener('click', () => {
+        examplePlayer.stop();
+        retries++;
+        attemptId = newId();
+        answering = true;
+        byId('self-check').hidden = true;
+        feedback.hidden = true;
+        if (task.twister) {
+            resetRepetitions();
+            byId('repeat-practice').hidden = false;
+            byId('count-repeat').focus();
         } else {
-            fbNative.style.display = 'none';
+            form.hidden = false;
+            answer.focus();
         }
+    });
 
-        feedbackPanel.classList.add('visible');
-    }
+    byId('save-example').addEventListener('click', event => {
+        const saved = saveCorrection(task, result, mode);
+        event.currentTarget.textContent = saved ? 'Saved' : 'Saved temporarily';
+        event.currentTarget.disabled = true;
+        if (!saved) byId('save-status').textContent = 'Browser storage is unavailable.';
+    });
 
-    // --- 5. UTILS ---
-    function updateStreak() {
-        const today = new Date().toISOString().slice(0, 10);
-        const last = localStorage.getItem('sn_last_practice_date');
-        let streak = parseInt(localStorage.getItem('sn_streak') || '0', 10);
-
-        if (last === today) return streak;
-
-        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-        streak = (last === yesterday) ? streak + 1 : 1;
-
-        localStorage.setItem('sn_streak', streak);
-        localStorage.setItem('sn_last_practice_date', today);
-        return streak;
-    }
-
-    function addMessage(role, text) {
-        const div = document.createElement('div');
-        div.className = `msg ${role}`;
-        div.textContent = text;
-        chatBox.appendChild(div);
-        scrollToBottom();
-    }
-
-    function showTyping(show) {
-        if(show) {
-            if(typingDiv) return;
-            typingDiv = document.createElement('div');
-            typingDiv.className = 'typing';
-            typingDiv.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
-            chatBox.appendChild(typingDiv);
-            scrollToBottom();
-        } else {
-            if(typingDiv) {
-                typingDiv.remove();
-                typingDiv = null;
-            }
-        }
-    }
-    
-    function scrollToBottom() {
-        chatBox.scrollTo({
-            top: chatBox.scrollHeight,
-            behavior: 'smooth'
-        });
-    }
-
-    function getHistory() {
-        const msgs = document.querySelectorAll('.msg');
-        const history = [];
-        msgs.forEach(m => {
-            if(m.classList.contains('error')) return;
-            history.push({
-                role: m.classList.contains('user') ? 'user' : 'model',
-                parts: [m.textContent]
+    byId('next-step').addEventListener('click', () => {
+        if (answering || !result || result.outcome === 'off_topic' || feedback.hidden) return;
+        feedback.hidden = true;
+        const finish = session.index + 1 === tasks.length;
+        const independent = result.status === 'assessed' && result.outcome === 'correct'
+            && !assisted && retries === 0 && (!task.audio || audioPlayed);
+        let applied = false;
+        const completed = updateProgress(data => {
+            const current = data.sessions[key];
+            if (!current || current.id !== session.id || current.index !== session.index) return;
+            applied = true;
+            applyResult(data, task, mode, firstMiss || result, independent, Boolean(reviewId));
+            session.results.push({
+                taskId: task.id, skill: task.skill, status: result.status, independent,
             });
-        });
-        return history.slice(-6); 
-    }
-
-    function stopAISpeech() {
-        // Stop the robotic browser voice
-        window.speechSynthesis.cancel();
-        
-        // Stop the real human audio if it's playing
-        if(currentAudio) {
-            currentAudio.pause();
-            currentAudio.currentTime = 0;
-            currentAudio = null;
-        }
-    }
-
-    // New helper to play already fetched URL (Blob or Remote)
-    function playAudioDirect(url) {
-        stopAISpeech();
-        currentAudio = new Audio(url);
-        currentAudio.onplay = () => { statusText.textContent = "Speaking..."; };
-        currentAudio.onended = () => { 
-            statusText.textContent = "Tap to Reply";
-            // Revoke blob URL to free memory if it is a blob
-            if(url.startsWith('blob:')) URL.revokeObjectURL(url);
-        };
-        currentAudio.play().catch(e => console.error("Playback failed", e));
-    }
-
-    function speak(text) {
-        if(!text) return;
-        
-        // Stop any previous speech immediately
-        stopAISpeech();
-        
-        // UX: Tell user we are working on the voice
-        statusText.textContent = "Streaming Voice...";
-        
-        // --- REAL HUMAN VOICE (Edge TTS - Streaming) ---
-        fetch('/api/speak', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ text: text })
-        })
-        .then(async res => {
-            if (res.ok) {
-                const blob = await res.blob();
-                const audioUrl = URL.createObjectURL(blob);
-                playAudioDirect(audioUrl);
+            data.days[localDate()] = true;
+            if (finish) {
+                if (!reviewId) data.lessons[session.id] = {mode, level: settings.level};
+                delete data.sessions[key];
             } else {
-                throw new Error("TTS fetch error");
+                session.index++;
+                session.taskId = tasks[session.index].id;
+                persist(data);
             }
-        })
-        .catch(err => {
-            console.error("TTS Network Error", err);
-            fallbackSpeak(text);
-            statusText.textContent = "Tap to Reply";
         });
-    }
-
-    function fallbackSpeak(text) {
-        const utt = new SpeechSynthesisUtterance(text);
-        utt.lang = 'en-US';
-        window.speechSynthesis.speak(utt);
-    }
-
-    // --- 6. VISUALIZER (Optimized) ---
-    let vizReq; // Replaces vizInterval
-    const canvas = document.getElementById('audio-visualizer');
-    const ctx = canvas ? canvas.getContext('2d') : null;
-
-    function drawViz() {
-        if(!ctx) return;
-        
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#6366f1'; 
-        
-        const bars = 50;
-        const width = canvas.width / bars;
-        
-        for(let i=0; i<bars; i++) {
-            // Organic wave height
-            const h = Math.random() * 20 + 4;
-            const x = i * width;
-            const y = (canvas.height - h) / 2;
-            
-            ctx.beginPath();
-            ctx.roundRect(x + 1, y, width - 2, h, 4);
-            ctx.fill();
+        if (!completed) byId('lesson-status').textContent = 'Browser storage is unavailable. Progress is temporary.';
+        if (!applied) {
+            if (readProgress().lessons[session.id]) {
+                session.results.push({skill: task.skill, status: result.status});
+                showRecap();
+            } else {
+                byId('exercise').hidden = true;
+                load();
+            }
+            return;
         }
-        
-        // Loop using the screen's native refresh rate
-        vizReq = requestAnimationFrame(drawViz);
+        if (finish) showRecap();
+        else renderTask(true);
+    });
+
+    function showRecap() {
+        player.stop();
+        examplePlayer.stop();
+        stopMic();
+        byId('step-top').hidden = true;
+        byId('exercise').hidden = true;
+        byId('recap').hidden = false;
+        byId('recap-title').textContent = reviewId ? 'Review complete' : 'Lesson complete';
+        const assessed = session.results.filter(item => item.status === 'assessed').length;
+        const checks = session.results.filter(item => item.status === 'self_check').length;
+        const practiced = session.results.filter(item => item.status === 'practice').length;
+        const count = (value, label) => value + ' ' + label + (value === 1 ? '' : 's');
+        byId('recap-text').textContent = [
+            assessed && count(assessed, 'checked answer'),
+            checks && count(checks, 'self-check'),
+            practiced && practiced + (practiced === 1 ? ' line practiced' : ' lines practiced'),
+        ].filter(Boolean).join(' · ');
+        const skills = [...new Set(session.results.map(item => item.skill))];
+        byId('recap-list').replaceChildren(...skills.map(skill => element('li', skillLabel(skill))));
+        byId('recap-title').focus();
     }
 
-    function startViz() {
-        if(!ctx) return;
-        if (!vizReq) drawViz(); // Start loop
+    window.addEventListener('pagehide', stopMic);
+    window.addEventListener('pagehide', examplePlayer.stop);
+    load();
+}
+
+function setupTalkTimer() {
+    const button = byId('talk-timer');
+    if (!button) return () => {};
+    const display = byId('timer-display');
+    const status = byId('timer-status');
+    let timer;
+    let deadline;
+
+    function reset() {
+        clearInterval(timer);
+        timer = undefined;
+        display.textContent = '';
+        status.textContent = '';
+        button.textContent = 'Start 1-minute timer';
     }
 
-    function stopViz() {
-        if(vizReq) cancelAnimationFrame(vizReq);
-        vizReq = null;
-        if(ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    function tick() {
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (remaining === 0) {
+            reset();
+            status.textContent = 'One minute is up. You can finish your answer when you’re ready.';
+            return;
+        }
+        display.textContent = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
     }
-});
+
+    button.addEventListener('click', () => {
+        if (timer !== undefined) {
+            reset();
+            return;
+        }
+        deadline = Date.now() + 60000;
+        button.textContent = 'Stop timer';
+        status.textContent = '';
+        tick();
+        timer = setInterval(tick, 250);
+    });
+    window.addEventListener('pagehide', reset);
+    return reset;
+}

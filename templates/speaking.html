@@ -1,79 +1,79 @@
 {% extends "layout.html" %}
-
+{% block title %}{{ lesson.title }} · SpeakupAI{% endblock %}
+{% block navigation %}<a class="settings-link" href="{{ url_for('dashboard') }}#practice">All practice</a>{% endblock %}
 {% block content %}
-<div class="app-layout">
-    
-    <!-- Top Navigation -->
-    <nav class="top-nav">
-        <a href="/" class="back-link">
-            <span style="font-size: 1.2rem; margin-top: -2px;">‹</span> Back
-        </a>
-        <div class="nav-title">{{ mode|replace('_', ' ')|title }}</div>
-        <div class="gem-count" id="gems-count">💎 0</div>
-    </nav>
-
-    <!-- Chat Area -->
-    <div id="chat-box" class="chat-container">
-        <!-- Messages will be injected here -->
-        <div class="msg ai">Connecting to SpeakUp...</div>
+<main id="main" class="page practice-page" data-lesson="{{ lesson.mode }}">
+    <a class="back-link" href="{{ url_for('dashboard') }}">‹ Back to Today</a>
+    <div class="page-intro">
+        <p class="section-label" id="lesson-context">{{ lesson.group }}</p>
+        <h1>{{ lesson.title }}</h1>
     </div>
-
-    <!-- Feedback Panel -->
-    <div id="feedback-panel" class="feedback-overlay">
-        <div class="feedback-header">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <div class="score-circle" id="fb-score">-</div>
-                <span style="font-size:0.85rem; font-weight:700; color:#64748b; text-transform:uppercase;">Score</span>
-            </div>
-            <button onclick="document.getElementById('feedback-panel').classList.remove('visible')" style="background:none; border:none; color:#94a3b8; font-size:1.5rem; cursor:pointer; padding:0;">&times;</button>
+    <div class="card practice-card" id="session">
+        <div class="step-top" id="step-top" hidden>
+            <span id="step-label"></span>
+            <progress id="step-progress" value="1" max="3" aria-label="Lesson progress"></progress>
         </div>
-        
-        <div class="feedback-content">
-            <div class="correction-box">
-                <div class="correction-label">Better Way</div>
-                <div class="better-text" id="fb-better">Loading...</div>
+        <p role="status" class="status" id="lesson-status">Loading your lesson…</p>
+        <div id="exercise" hidden>
+            <h2 id="prompt" tabindex="-1"></h2>
+            <p id="source-text" class="source-text" hidden></p>
+            <div class="actions prompt-actions">
+                <button type="button" id="play-prompt" class="button small">Listen to prompt</button>
+                <button type="button" id="play-slow" class="button small" hidden>Listen slowly</button>
+                <button type="button" id="show-script" class="button small" aria-expanded="false" aria-controls="audio-script" hidden>Read transcript</button>
+                <button type="button" id="show-hint" class="button small" aria-expanded="false" aria-controls="hint">Show hint</button>
             </div>
-            <div id="fb-native" style="display:none; margin-top:10px; font-size:0.9rem; color:#be185d; background:#fff1f2; padding:10px; border-radius:10px; align-items:flex-start; gap:8px;">
-                <span>💡</span> <span id="fb-native-text"></span>
+            <p id="hint" class="notice" hidden></p>
+            <p id="audio-script" class="notice" hidden></p>
+            <p class="status" data-audio-status role="status"></p>
+            <section id="repeat-practice" hidden aria-label="Say it three times">
+                <p>Say it slowly once, repeat at a steady pace, then say it again as clearly as you can.</p>
+                <div class="actions">
+                    <button type="button" class="button primary" id="count-repeat">I said it</button>
+                    <span id="repeat-status" class="status" role="status"></span>
+                </div>
+            </section>
+            {% if lesson.mode == 'topic_talk' %}
+            <div class="actions talk-timer">
+                <button type="button" class="button small" id="talk-timer">Start 1-minute timer</button>
+                <span id="timer-display" role="timer" aria-label="Time remaining"></span>
+                <span id="timer-status" class="status" role="status"></span>
             </div>
+            {% endif %}
+            <form id="answer-form">
+                <label for="answer">Your answer</label>
+                <textarea id="answer" name="answer" maxlength="2000" rows="3" placeholder="Type your answer or use the microphone" required></textarea>
+                <div class="actions answer-actions">
+                    <button type="button" class="button" id="mic">Use microphone</button>
+                    <button type="submit" class="button primary" id="send">Check answer <span aria-hidden="true">→</span></button>
+                </div>
+                <p class="status" id="answer-status" role="status"></p>
+                <button type="button" class="button small" id="self-check" hidden>Compare with an example</button>
+            </form>
+            <section id="feedback" class="feedback" aria-labelledby="feedback-title" hidden>
+                <h3 id="feedback-title" tabindex="-1"></h3>
+                <blockquote id="example"></blockquote>
+                <p id="reason"></p>
+                <p id="native-note" class="muted" hidden></p>
+                <div class="actions example-actions">
+                    <button type="button" class="button small" id="play-example">Hear example</button>
+                    <p class="status" id="example-audio-status" role="status"></p>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" id="retry">Try again</button>
+                    <button type="button" class="button" id="save-example">Save correction</button>
+                    <button type="button" class="button primary" id="next-step">Next</button>
+                </div>
+                <p class="status" id="save-status" role="status"></p>
+            </section>
         </div>
+        <button type="button" class="button" id="reload-lesson" hidden>Try loading again</button>
+        <section id="recap" hidden>
+            <h2 id="recap-title" tabindex="-1"></h2>
+            <p id="recap-text"></p>
+            <ul id="recap-list"></ul>
+            <div class="actions"><a class="button primary" href="{{ url_for('dashboard') }}">Back to Today</a><a href="{{ url_for('dashboard') }}#progress">See your progress</a></div>
+        </section>
     </div>
-    
-    <!-- Spacer to ensure content isn't hidden by dock -->
-    <div class="dock-spacer"></div>
-
-    <!-- MNC Floating Controls -->
-    <div class="controls-dock">
-        <!-- Audio Visualizer -->
-        <div class="visualizer-container" id="viz-container">
-            <canvas id="audio-visualizer" width="300" height="30"></canvas>
-        </div>
-        
-        <!-- Robust Mic Button Container -->
-        <div class="mic-wrapper">
-            <button id="mic-btn" class="mic-button">
-                <!-- SVG: Microphone -->
-                <svg class="icon-mic" viewBox="0 0 24 24">
-                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
-                    <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
-                </svg>
-                <!-- SVG: Stop Square (Rounded) -->
-                <svg class="icon-stop" viewBox="0 0 24 24">
-                    <rect x="6" y="6" width="12" height="12" rx="2" ry="2"/>
-                </svg>
-            </button>
-            <!-- Sonar Ripples sit here -->
-            <div class="mic-ripple"></div>
-        </div>
-        
-        <div class="status-label" id="status-text">Tap to Speak</div>
-    </div>
-
-</div>
-
-<!-- Logic -->
-<script>
-    window.APP_MODE = "{{ mode }}";
-</script>
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</main>
 {% endblock %}

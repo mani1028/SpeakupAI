@@ -1,0 +1,880 @@
+[
+  {
+    "mode": "conversation",
+    "title": "Everyday English",
+    "description": "Talk about your day and handle everyday situations.",
+    "group": "Daily life",
+    "minutes": 3,
+    "tasks": [
+      {
+        "id": "yesterday",
+        "level": "beginner",
+        "skill": "past-tense",
+        "prompt": "What did you do yesterday? Say one thing you did.",
+        "hint": "Start with Yesterday I…",
+        "example": "Yesterday I went to the office.",
+        "reason": "Use “went” for a past action.",
+        "accepted": [
+          "Yesterday I went to the office",
+          "I went to the office yesterday"
+        ],
+        "mistakes": [
+          "Yesterday I go to office",
+          "I go to the office yesterday",
+          "I goes to office yesterday",
+          "Yesterday I go to the office"
+        ]
+      },
+      {
+        "id": "the-morning",
+        "level": "beginner",
+        "skill": "present-simple",
+        "prompt": "What do you usually do in the morning?",
+        "hint": "Use usually with a present-tense verb.",
+        "example": "I usually have tea before work.",
+        "reason": "Use the present simple for routines."
+      },
+      {
+        "id": "tomorrow",
+        "level": "beginner",
+        "skill": "future-plans",
+        "prompt": "Tell a friend one thing you plan to do tomorrow.",
+        "hint": "Try I’m going to…",
+        "example": "I’m going to visit a friend tomorrow.",
+        "reason": "Use “going to” for a plan you already have."
+      },
+      {
+        "id": "after-work",
+        "level": "beginner",
+        "skill": "past-tense",
+        "prompt": "Your friend asks what you did after work. Say that you went home.",
+        "hint": "Start with After work, I…",
+        "example": "After work, I went home.",
+        "reason": "Use “went” for an action that already happened.",
+        "accepted": [
+          "After work I went home",
+          "I went home after work",
+          "I went back home after work"
+        ],
+        "mistakes": [
+          "I go home after work",
+          "After work I go home"
+        ]
+      },
+      {
+        "id": "change-plans",
+        "level": "intermediate",
+        "skill": "polite-requests",
+        "prompt": "You can’t meet a friend at six. Suggest another time politely.",
+        "hint": "Try Could we meet… instead?",
+        "example": "Could we meet at seven instead? I’m running late.",
+        "reason": "“Could we” makes the suggestion sound polite."
+      },
+      {
+        "id": "late-bus",
+        "level": "intermediate",
+        "skill": "past-tense",
+        "prompt": "Explain to a friend why you arrived late. Use two sentences.",
+        "hint": "Say what happened first and what you did next.",
+        "example": "I missed my bus, so I took a taxi. I arrived ten minutes late.",
+        "reason": "Use past tense for both finished events."
+      },
+      {
+        "id": "market-choice",
+        "level": "intermediate",
+        "skill": "giving-reasons",
+        "prompt": "Recommend one local market and give a reason.",
+        "hint": "Try I’d suggest… because…",
+        "example": "I’d suggest the Sunday market because the produce is fresh.",
+        "reason": "Use “because” to connect the recommendation to its reason."
+      },
+      {
+        "id": "disagree",
+        "level": "advanced",
+        "skill": "contrast",
+        "prompt": "Politely disagree with a friend who thinks working from home is always better.",
+        "hint": "Acknowledge their point, then share your concern.",
+        "example": "I see why you prefer it, but some work is easier to do together.",
+        "reason": "Acknowledge the other view before giving yours."
+      },
+      {
+        "id": "shared-decision",
+        "level": "advanced",
+        "skill": "giving-reasons",
+        "prompt": "Convince two friends to choose a quieter place for their study group.",
+        "hint": "Make a proposal and explain its benefit.",
+        "example": "Let’s use the library meeting room so we can discuss the material without interruptions.",
+        "reason": "Tie the proposal to a specific benefit."
+      },
+      {
+        "id": "awkward-chat",
+        "level": "advanced",
+        "skill": "polite-requests",
+        "prompt": "A neighbor plays loud music late at night. Bring it up tactfully.",
+        "hint": "Describe the impact and make a specific request.",
+        "example": "Would you mind turning the music down after ten? I have an early start.",
+        "reason": "“Would you mind” makes a direct request sound considerate."
+      }
+    ]
+  },
+  {
+    "mode": "job_interview",
+    "title": "Job Interview",
+    "description": "Build clear, confident answers to common questions.",
+    "group": "Work & interviews",
+    "minutes": 5,
+    "tasks": [
+      {
+        "id": "introduce-yourself",
+        "level": "beginner",
+        "skill": "giving-reasons",
+        "prompt": "Tell an interviewer about yourself and why this role interests you.",
+        "hint": "Mention your experience and one reason for applying.",
+        "example": "I build Python APIs, and this role interests me because it combines software and customer support.",
+        "reason": "Connect a real skill to the role."
+      },
+      {
+        "id": "project-example",
+        "level": "beginner",
+        "skill": "past-tense",
+        "prompt": "Describe a recent project. What did you do and what happened?",
+        "hint": "Use I worked on… or I built…",
+        "example": "I built a small tracker and tested it with three colleagues. Their feedback helped me simplify the form.",
+        "reason": "Use the past tense when describing your finished work."
+      },
+      {
+        "id": "ask-interviewer",
+        "level": "beginner",
+        "skill": "polite-requests",
+        "prompt": "Ask the interviewer one question about the team.",
+        "hint": "Try Could you tell me…?",
+        "example": "Could you tell me how the team reviews new features?",
+        "reason": "An indirect question uses normal statement word order after “how.”"
+      },
+      {
+        "id": "interview-deadline",
+        "level": "intermediate",
+        "skill": "past-tense",
+        "prompt": "Tell the interviewer about a time you met a tight deadline.",
+        "hint": "Describe the situation, your action, and the result.",
+        "example": "We had two days to fix the checkout issue. I reproduced the error and shipped a small fix before the release.",
+        "reason": "Use the past tense and identify your own contribution."
+      },
+      {
+        "id": "interview-weakness",
+        "level": "intermediate",
+        "skill": "giving-reasons",
+        "prompt": "Describe a skill you’re improving and the steps you’re taking.",
+        "hint": "Choose a specific skill and give an example of practice.",
+        "example": "I’m improving my public speaking. I now volunteer to give a short update in our weekly meeting.",
+        "reason": "Use a concrete action to make the answer more credible."
+      },
+      {
+        "id": "interview-priority",
+        "level": "intermediate",
+        "skill": "contrast",
+        "prompt": "How would you handle two tasks that are both marked urgent?",
+        "hint": "Compare impact and deadlines before choosing.",
+        "example": "I’d confirm the deadlines, then start with the task that blocks other people. If the impact is similar, I’d ask my manager to confirm the priority.",
+        "reason": "Explain the reason for your decision and what you would do if it were unclear."
+      },
+      {
+        "id": "interview-tradeoff",
+        "level": "advanced",
+        "skill": "contrast",
+        "prompt": "Explain a difficult technical trade-off to a nontechnical interviewer.",
+        "hint": "Describe the benefit you chose and what it cost.",
+        "example": "We launched a simpler version first so customers could use it sooner. That meant postponing some reports until we saw which ones people needed.",
+        "reason": "Focus on the practical trade-off and avoid unnecessary jargon."
+      },
+      {
+        "id": "interview-disagreement",
+        "level": "advanced",
+        "skill": "past-tense",
+        "prompt": "Describe a professional disagreement and how you resolved it.",
+        "hint": "Acknowledge both views and describe the outcome.",
+        "example": "My teammate wanted a full rewrite, while I favored a smaller fix. We tested both options and agreed to ship the smaller fix first.",
+        "reason": "Use “while” to contrast positions and past verbs for what happened."
+      },
+      {
+        "id": "interview-clarify",
+        "level": "advanced",
+        "skill": "polite-requests",
+        "prompt": "The interviewer asks an ambiguous question about your performance. Ask them to clarify tactfully.",
+        "hint": "Offer two possible interpretations.",
+        "example": "Could you clarify whether you mean my individual output or the team’s overall results?",
+        "reason": "A specific clarifying question is easier to answer."
+      }
+    ]
+  },
+  {
+    "mode": "email_drafter",
+    "title": "Email Assist",
+    "description": "Write short, polite emails for work.",
+    "group": "Writing",
+    "minutes": 3,
+    "tasks": [
+      {
+        "id": "leave-email",
+        "level": "beginner",
+        "skill": "polite-requests",
+        "prompt": "Write a short email asking your manager for Friday off.",
+        "hint": "Include the day and a polite request.",
+        "example": "Hi Priya,\nCould I take Friday off? I’ll finish the weekly report before I leave.\nThanks!",
+        "reason": "Make the request and the date clear near the start."
+      },
+      {
+        "id": "follow-up-email",
+        "level": "beginner",
+        "skill": "present-simple",
+        "prompt": "Write a follow-up asking when a report will be available.",
+        "hint": "Mention the report and ask for an update.",
+        "example": "Hi Sam,\nI’m following up on the monthly report. Do you know when it will be ready?\nThanks!",
+        "reason": "Say what you’re following up on before asking for an update."
+      },
+      {
+        "id": "reschedule-email",
+        "level": "beginner",
+        "skill": "future-plans",
+        "prompt": "Write an email moving a meeting from Monday to Tuesday.",
+        "hint": "Mention the new day and ask if it works.",
+        "example": "Hi team,\nCan we move Monday’s meeting to Tuesday at 10 am? Please let me know if that works for you.",
+        "reason": "State the old plan and the proposed change clearly."
+      },
+      {
+        "id": "email-delay",
+        "level": "intermediate",
+        "skill": "giving-reasons",
+        "prompt": "Tell a client their report will arrive one day late and give a revised deadline.",
+        "hint": "Open with the update and give the recipient a concrete next step.",
+        "example": "Hi Lee,\nThe report will arrive on Thursday because we’re checking the figures. I’ll send the final copy by 3 pm.\nThanks for your patience.",
+        "reason": "Pair a brief reason with a clear delivery time."
+      },
+      {
+        "id": "email-clarification",
+        "level": "intermediate",
+        "skill": "polite-requests",
+        "prompt": "Ask a colleague to clarify two details in a project brief.",
+        "hint": "Ask two direct, polite questions.",
+        "example": "Hi Asha,\nCould you confirm the delivery date and tell me which format you prefer for the report?\nThanks!",
+        "reason": "Use one polite request and list the two pieces of information needed."
+      },
+      {
+        "id": "email-summary",
+        "level": "intermediate",
+        "skill": "past-tense",
+        "prompt": "Summarize a meeting outcome and tell the team what happens next.",
+        "hint": "Separate the decision already made from the next action.",
+        "example": "Hi team,\nWe agreed to keep the current timeline. I’ll update the task list this afternoon so everyone can see the next steps.",
+        "reason": "Use past tense for the decision and future tense for the planned action."
+      },
+      {
+        "id": "email-boundary",
+        "level": "advanced",
+        "skill": "contrast",
+        "prompt": "Decline an extra request from a client and offer a realistic alternative.",
+        "hint": "Acknowledge the request and propose an option.",
+        "example": "Hi Jo,\nWe can’t add the dashboard to Friday’s release, but we can share a prototype on Monday and discuss including it in the next sprint.",
+        "reason": "Offer an alternative the reader can act on."
+      },
+      {
+        "id": "email-recovery",
+        "level": "advanced",
+        "skill": "past-tense",
+        "prompt": "Write an update after an error affected a client. Explain the impact, fix and next step.",
+        "hint": "State what happened in plain language.",
+        "example": "Hi Kim,\nYesterday’s export omitted some totals. We corrected the export and attached a new copy. I’ll confirm tomorrow that the scheduled version runs correctly.",
+        "reason": "Use short sentences to distinguish the impact from the fix."
+      },
+      {
+        "id": "email-feedback",
+        "level": "advanced",
+        "skill": "polite-requests",
+        "prompt": "Ask a senior colleague for feedback on a proposal without assuming they have time.",
+        "hint": "State what feedback would help and give a deadline.",
+        "example": "Hi Noor,\nIf you have time before Wednesday, could you review the cost assumptions on page two? A quick comment on the largest estimate would help.",
+        "reason": "Give the reader a clear, limited request."
+      }
+    ]
+  },
+  {
+    "mode": "reflex_drill",
+    "title": "Translation Drill",
+    "description": "Turn familiar sentences into natural English.",
+    "group": "Daily life",
+    "minutes": 3,
+    "tasks": [
+      {
+        "id": "translate-home",
+        "level": "beginner",
+        "skill": "past-tense",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Use the past tense.",
+        "example": "I went home yesterday.",
+        "reason": "“Went” is the past tense of “go.”",
+        "accepted": [
+          "I went home yesterday",
+          "Yesterday I went home",
+          "I went to my home yesterday",
+          "I went back home yesterday"
+        ],
+        "mistakes": [
+          "I go home yesterday",
+          "Yesterday I go home"
+        ],
+        "sources": {
+          "Hindi": "मैं कल घर गया था।",
+          "Telugu": "నేను నిన్న ఇంటికి వెళ్లాను.",
+          "Tamil": "நான் நேற்று வீட்டிற்குச் சென்றேன்.",
+          "Spanish": "Ayer fui a casa.",
+          "French": "Je suis rentré chez moi hier."
+        }
+      },
+      {
+        "id": "translate-routine",
+        "level": "beginner",
+        "skill": "present-simple",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Describe a habit.",
+        "example": "I drink tea every morning.",
+        "reason": "Use the present simple for a habit.",
+        "accepted": [
+          "I drink tea every morning",
+          "I have tea every morning",
+          "Every morning I drink tea",
+          "Every morning I have tea"
+        ],
+        "mistakes": [
+          "I drinks tea every morning",
+          "I drinking tea every morning"
+        ],
+        "sources": {
+          "Hindi": "मैं हर सुबह चाय पीता हूँ।",
+          "Telugu": "నేను ప్రతిరోజూ ఉదయం టీ తాగుతాను.",
+          "Tamil": "நான் தினமும் காலையில் தேநீர் குடிப்பேன்.",
+          "Spanish": "Tomo té todas las mañanas.",
+          "French": "Je bois du thé tous les matins."
+        }
+      },
+      {
+        "id": "translate-plan",
+        "level": "beginner",
+        "skill": "future-plans",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Use will or going to.",
+        "example": "I’ll call you tomorrow.",
+        "reason": "“Will” works for a promise or decision.",
+        "accepted": [
+          "I will call you tomorrow",
+          "I'll call you tomorrow",
+          "I am going to call you tomorrow",
+          "I'm going to call you tomorrow",
+          "Tomorrow I will call you"
+        ],
+        "mistakes": [
+          "I will called you tomorrow"
+        ],
+        "sources": {
+          "Hindi": "मैं तुम्हें कल फ़ोन करूँगा।",
+          "Telugu": "నేను నీకు రేపు ఫోన్ చేస్తాను.",
+          "Tamil": "நான் நாளை உன்னை அழைப்பேன்.",
+          "Spanish": "Te llamaré mañana.",
+          "French": "Je t'appellerai demain."
+        }
+      },
+      {
+        "id": "translate-open-window",
+        "level": "intermediate",
+        "skill": "polite-requests",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Make the request politely.",
+        "example": "Could you open the window?",
+        "reason": "“Could you” is a polite way to ask someone to do something.",
+        "accepted": [
+          "Can you open the window",
+          "Would you open the window",
+          "Would you mind opening the window"
+        ],
+        "sources": {
+          "Telugu": "దయచేసి కిటికీ తెరవగలరా?",
+          "Hindi": "क्या आप खिड़की खोल सकते हैं?",
+          "Tamil": "ஜன்னலைத் திறக்க முடியுமா?",
+          "Spanish": "¿Podrías abrir la ventana?",
+          "French": "Pourriez-vous ouvrir la fenêtre ?"
+        }
+      },
+      {
+        "id": "translate-rain",
+        "level": "intermediate",
+        "skill": "giving-reasons",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Give the reason with because.",
+        "example": "We stayed home because it was raining.",
+        "reason": "Use “because” to connect the decision to the reason.",
+        "accepted": [
+          "Because it was raining we stayed home",
+          "We stayed at home because it was raining"
+        ],
+        "sources": {
+          "Telugu": "వర్షం పడుతున్నందున మేము ఇంట్లోనే ఉన్నాం.",
+          "Hindi": "बारिश हो रही थी, इसलिए हम घर पर रहे।",
+          "Tamil": "மழை பெய்ததால் நாங்கள் வீட்டிலேயே இருந்தோம்.",
+          "Spanish": "Nos quedamos en casa porque estaba lloviendo.",
+          "French": "Nous sommes restés à la maison parce qu’il pleuvait."
+        }
+      },
+      {
+        "id": "translate-cinema",
+        "level": "intermediate",
+        "skill": "past-tense",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Use the past tense for both events.",
+        "example": "We watched a movie after we finished work.",
+        "reason": "Put the finished events in a clear time order.",
+        "accepted": [
+          "After we finished work we watched a movie",
+          "We watched a film after we finished work",
+          "We watched a movie after finishing work"
+        ],
+        "sources": {
+          "Telugu": "పని ముగిసిన తర్వాత మేము సినిమా చూశాం.",
+          "Hindi": "काम खत्म करने के बाद हमने एक फ़िल्म देखी।",
+          "Tamil": "வேலையை முடித்த பிறகு நாங்கள் ஒரு படம் பார்த்தோம்.",
+          "Spanish": "Vimos una película después de terminar el trabajo.",
+          "French": "Nous avons regardé un film après avoir terminé le travail."
+        }
+      },
+      {
+        "id": "translate-busy",
+        "level": "advanced",
+        "skill": "contrast",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Use although or even though.",
+        "example": "Although I was busy, I made time to help.",
+        "reason": "“Although” introduces a contrast between your situation and what you did.",
+        "accepted": [
+          "Even though I was busy I made time to help",
+          "I was busy but I made time to help",
+          "Even though I was busy I found time to help"
+        ],
+        "sources": {
+          "Telugu": "నేను పనిలో బిజీగా ఉన్నప్పటికీ, సహాయం చేయడానికి సమయం కేటాయించాను.",
+          "Hindi": "व्यस्त होने के बावजूद मैंने मदद करने के लिए समय निकाला।",
+          "Tamil": "நான் வேலையாக இருந்தாலும் உதவி செய்ய நேரம் ஒதுக்கினேன்.",
+          "Spanish": "Aunque estaba ocupado, saqué tiempo para ayudar.",
+          "French": "Même si j’étais occupé, j’ai trouvé le temps d’aider."
+        }
+      },
+      {
+        "id": "translate-earlier",
+        "level": "advanced",
+        "skill": "past-tense",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Describe an unreal earlier situation.",
+        "example": "If I had known earlier, I would have called you.",
+        "reason": "Use “had known” with “would have called” for an unreal past condition.",
+        "accepted": [
+          "I would have called you if I had known earlier",
+          "Had I known earlier I would have called you"
+        ],
+        "sources": {
+          "Telugu": "నాకు ముందే తెలిసి ఉంటే, నేను నీకు ఫోన్ చేసి ఉండేవాడిని.",
+          "Hindi": "अगर मुझे पहले पता होता, तो मैंने तुम्हें फ़ोन किया होता।",
+          "Tamil": "எனக்கு முன்பே தெரிந்திருந்தால் உன்னை அழைத்திருப்பேன்.",
+          "Spanish": "Si lo hubiera sabido antes, te habría llamado.",
+          "French": "Si je l’avais su plus tôt, je t’aurais appelé."
+        }
+      },
+      {
+        "id": "translate-review",
+        "level": "advanced",
+        "skill": "polite-requests",
+        "prompt": "Translate the sentence into English.",
+        "hint": "Use a polite indirect question.",
+        "example": "Could you tell me when the results will be announced?",
+        "reason": "After “when,” use statement order in an indirect question.",
+        "accepted": [
+          "Can you tell me when the results will be announced",
+          "Would you tell me when the results will be announced"
+        ],
+        "sources": {
+          "Telugu": "ఫలితాలు ఎప్పుడు ప్రకటిస్తారో చెప్పగలరా?",
+          "Hindi": "क्या आप बता सकते हैं कि नतीजे कब घोषित होंगे?",
+          "Tamil": "முடிவுகள் எப்போது அறிவிக்கப்படும் என்று சொல்ல முடியுமா?",
+          "Spanish": "¿Podrías decirme cuándo se anunciarán los resultados?",
+          "French": "Pourriez-vous me dire quand les résultats seront annoncés ?"
+        }
+      }
+    ]
+  },
+  {
+    "mode": "topic_talk",
+    "title": "Topic Talk",
+    "description": "Speak about one topic and organize your ideas.",
+    "group": "Daily life",
+    "minutes": 5,
+    "tasks": [
+      {
+        "id": "your-hometown",
+        "level": "beginner",
+        "skill": "contrast",
+        "prompt": "Describe your hometown in two or three sentences.",
+        "hint": "Say what visitors might like and what could improve.",
+        "example": "My hometown has busy markets, but the parks are quiet in the morning.",
+        "reason": "Use “but” to show a contrast between two ideas."
+      },
+      {
+        "id": "weekend",
+        "level": "beginner",
+        "skill": "past-tense",
+        "prompt": "Talk about something you enjoyed last weekend.",
+        "hint": "Give one detail that made it memorable.",
+        "example": "I cooked lunch with my cousins. We tried a new recipe and laughed when it went wrong.",
+        "reason": "Use past tense to keep the story consistent."
+      },
+      {
+        "id": "new-hobby",
+        "level": "beginner",
+        "skill": "giving-reasons",
+        "prompt": "Recommend a hobby someone can start this week.",
+        "hint": "Name the hobby and explain why it’s worth trying.",
+        "example": "Try going for a morning walk. It gives you a quiet start and takes very little planning.",
+        "reason": "A concrete reason makes your recommendation stronger."
+      },
+      {
+        "id": "topic-change",
+        "level": "intermediate",
+        "skill": "past-tense",
+        "prompt": "Describe a habit you changed and explain what helped you stick with it.",
+        "hint": "Use a before, change, and result structure.",
+        "example": "I used to check my phone before breakfast. I started leaving it in another room, which made it easier to read in the morning.",
+        "reason": "Use “used to” for an old habit and past tense for the change."
+      },
+      {
+        "id": "topic-two-options",
+        "level": "intermediate",
+        "skill": "contrast",
+        "prompt": "Compare studying alone with studying in a group.",
+        "hint": "Give a benefit of each before sharing your preference.",
+        "example": "Studying alone helps me concentrate, while a group helps me spot gaps in my understanding. I prefer a group before an exam.",
+        "reason": "Use “while” to connect contrasting benefits."
+      },
+      {
+        "id": "topic-tool",
+        "level": "intermediate",
+        "skill": "giving-reasons",
+        "prompt": "Explain one tool you find useful and when you would recommend it.",
+        "hint": "Describe one situation where it helps.",
+        "example": "A shared checklist is useful when several people handle the same task. It shows what’s already done and where someone needs help.",
+        "reason": "Ground the recommendation in a specific situation."
+      },
+      {
+        "id": "topic-compromise",
+        "level": "advanced",
+        "skill": "contrast",
+        "prompt": "Should a busy street be closed to cars on weekends? Present both sides and a compromise.",
+        "hint": "Describe who benefits and who might lose out.",
+        "example": "Closing the street would give families more room to walk, but some shops rely on deliveries. We could allow loading early in the morning and close the road at noon.",
+        "reason": "A good compromise addresses the needs behind both positions."
+      },
+      {
+        "id": "topic-turning-point",
+        "level": "advanced",
+        "skill": "past-tense",
+        "prompt": "Tell a short story about a plan that changed unexpectedly.",
+        "hint": "Show what you expected, what changed and how you responded.",
+        "example": "We were planning to eat outdoors, but it started raining as we arrived. Rather than wait, we found a small café across the road.",
+        "reason": "Use the past continuous for a plan in progress and the simple past for what interrupted it."
+      },
+      {
+        "id": "topic-counterexample",
+        "level": "advanced",
+        "skill": "giving-reasons",
+        "prompt": "Argue for one change in your workplace and respond to a likely objection.",
+        "hint": "State the objection fairly before answering it.",
+        "example": "I’d shorten our routine meetings to twenty minutes. Some topics need more time, so I’d schedule separate discussions for decisions that need more input.",
+        "reason": "Answer the strongest objection with a practical adjustment."
+      }
+    ]
+  },
+  {
+    "mode": "listening",
+    "title": "Listening Practice",
+    "description": "Listen for the detail you need in short English clips.",
+    "group": "Listening",
+    "minutes": 3,
+    "tasks": [
+      {
+        "id": "train-time",
+        "level": "beginner",
+        "skill": "listening-detail",
+        "prompt": "What time does the train leave?",
+        "hint": "Listen for the new departure time.",
+        "example": "The train leaves at six twenty.",
+        "reason": "Listen to the time after “now” to find the updated time.",
+        "accepted": [
+          "6:20",
+          "6 20",
+          "6 20 pm",
+          "6:20 pm",
+          "six twenty",
+          "at six twenty",
+          "the train leaves at six twenty",
+          "the train leaves at 6:20",
+          "the train leaves at 6 20"
+        ],
+        "mistakes": [
+          "6",
+          "six",
+          "6:00",
+          "7",
+          "seven",
+          "7:00"
+        ],
+        "audio": "The train usually leaves at six, but it will now leave at six twenty."
+      },
+      {
+        "id": "delivery-place",
+        "level": "beginner",
+        "skill": "listening-detail",
+        "prompt": "Where is the package?",
+        "hint": "Listen for a place.",
+        "example": "The package is at the front desk.",
+        "reason": "“Front desk” is another way to say reception.",
+        "accepted": [
+          "front desk",
+          "the front desk",
+          "at the front desk",
+          "reception",
+          "at reception",
+          "the package is at the front desk"
+        ],
+        "mistakes": [
+          "at the door",
+          "by the door",
+          "the door"
+        ],
+        "audio": "I left your package at the front desk. Please pick it up before five."
+      },
+      {
+        "id": "new-room",
+        "level": "beginner",
+        "skill": "listening-detail",
+        "prompt": "Which room should you go to?",
+        "hint": "Listen to the room number announced after “moved.”",
+        "example": "The class is in room twelve.",
+        "reason": "The first room number is the old one.",
+        "accepted": [
+          "12",
+          "twelve",
+          "room twelve",
+          "room 12",
+          "the class is in room twelve",
+          "the class is in room 12"
+        ],
+        "mistakes": [
+          "10",
+          "ten",
+          "room 10",
+          "room ten"
+        ],
+        "audio": "Today’s English class has moved from room ten to room twelve."
+      },
+      {
+        "id": "doctor-time",
+        "level": "intermediate",
+        "skill": "listening-detail",
+        "prompt": "What time is the appointment now?",
+        "hint": "The first time mentioned is the old appointment.",
+        "example": "It’s at a quarter past three.",
+        "reason": "“A quarter past three” means 3:15.",
+        "audio": "Our appointment was at half past two, but the clinic has moved it to a quarter past three. Please arrive ten minutes early.",
+        "accepted": [
+          "3:15",
+          "three fifteen",
+          "quarter past three",
+          "a quarter past three",
+          "3:15 pm"
+        ]
+      },
+      {
+        "id": "coffee-order",
+        "level": "intermediate",
+        "skill": "listening-detail",
+        "prompt": "What does the customer want instead of a large coffee?",
+        "hint": "Listen for the correction after “actually.”",
+        "example": "They want a medium coffee.",
+        "reason": "“Actually” signals that the customer is correcting the order.",
+        "audio": "Can I get a large coffee? Actually, make that a medium coffee and add a glass of water, please.",
+        "accepted": [
+          "medium",
+          "a medium",
+          "medium coffee",
+          "a medium coffee"
+        ]
+      },
+      {
+        "id": "trip-reason",
+        "level": "intermediate",
+        "skill": "listening-detail",
+        "prompt": "Why did they take a taxi?",
+        "hint": "Listen for what happened to the bus.",
+        "example": "They missed the last bus.",
+        "reason": "The first reason explains why they had to change transport.",
+        "audio": "We missed the last bus because the match ended late. Luckily, there was a taxi outside the stadium.",
+        "accepted": [
+          "missed the bus",
+          "they missed the bus",
+          "they missed the last bus",
+          "because they missed the last bus"
+        ]
+      },
+      {
+        "id": "brief-three",
+        "level": "advanced",
+        "skill": "listening-detail",
+        "prompt": "Which part of the brief should be ready by Thursday?",
+        "hint": "The full draft can wait. Listen for what is needed earlier.",
+        "example": "The cost section should be ready by Thursday.",
+        "reason": "The deadline applies only to the requested section.",
+        "audio": "The full brief can wait until Monday. Finance needs the cost section by Thursday, though, so please send that part on its own.",
+        "accepted": [
+          "cost",
+          "cost section",
+          "the cost section"
+        ]
+      },
+      {
+        "id": "event-condition",
+        "level": "advanced",
+        "skill": "listening-detail",
+        "prompt": "Under what condition will the event move indoors?",
+        "hint": "Distinguish the forecast from the actual condition.",
+        "example": "It will move indoors if the rain continues past noon.",
+        "reason": "An “if” clause gives the condition for the change.",
+        "audio": "There may be light rain in the morning, but the event will stay outside unless the rain continues past noon. In that case, we’ll use the hall.",
+        "accepted": [
+          "if rain continues past noon",
+          "if the rain continues past noon",
+          "if it keeps raining past noon",
+          "if it is still raining after noon"
+        ]
+      },
+      {
+        "id": "walk-announcement",
+        "level": "advanced",
+        "skill": "listening-detail",
+        "prompt": "Who needs to register again?",
+        "hint": "Listen for the exception after “unless.”",
+        "example": "People who want to change their route need to register again.",
+        "reason": "The instruction applies only to people who want a different route.",
+        "audio": "If you already registered for Saturday’s walk, you don’t need to do anything unless you’d like to switch routes. In that case, fill out the form again.",
+        "accepted": [
+          "people who want to change routes",
+          "people who want to change their route",
+          "anyone changing routes",
+          "people who want to switch routes"
+        ]
+      }
+    ]
+  },
+  {
+    "mode": "tongue_twisters",
+    "title": "Tongue Twisters",
+    "description": "Train tricky sounds at a slow, comfortable pace.",
+    "group": "Pronunciation",
+    "minutes": 3,
+    "tasks": [
+      {
+        "id": "red-lorry",
+        "level": "beginner",
+        "skill": "r-and-l",
+        "prompt": "Red lorry, yellow lorry.",
+        "hint": "Start with “red lorry.” For L, touch your tongue to the ridge behind your upper teeth. Keep it off the ridge for R.",
+        "example": "Red lorry, yellow lorry.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      },
+      {
+        "id": "she-shells",
+        "level": "beginner",
+        "skill": "s-and-sh",
+        "prompt": "She sells seashells.",
+        "hint": "Compare the start of “she” with the start of “sells.” Round your lips a little for SH.",
+        "example": "She sells seashells.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      },
+      {
+        "id": "big-black-bug",
+        "level": "beginner",
+        "skill": "ending-consonants",
+        "prompt": "A big black bug bit a big black bear.",
+        "hint": "Say “big black bug” in chunks. Keep the ends of “big,” “black,” and “bug” distinct.",
+        "example": "A big black bug bit a big black bear.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      },
+      {
+        "id": "rolling-roads",
+        "level": "intermediate",
+        "skill": "r-and-l",
+        "prompt": "Rory rarely rolls a red ball along the long road.",
+        "hint": "Say “red ball” and “long road” separately before joining the whole line.",
+        "example": "Rory rarely rolls a red ball along the long road.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      },
+      {
+        "id": "small-shells",
+        "level": "intermediate",
+        "skill": "s-and-sh",
+        "prompt": "Six small shells sat on a shiny shelf.",
+        "hint": "Slow down where a word ending in S meets one beginning with SH.",
+        "example": "Six small shells sat on a shiny shelf.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      },
+      {
+        "id": "three-things",
+        "level": "intermediate",
+        "skill": "th-sound",
+        "prompt": "Three thin thinkers thought three thoughtful thoughts.",
+        "hint": "For the TH in “three,” let air pass gently between your tongue and upper teeth.",
+        "example": "Three thin thinkers thought three thoughtful thoughts.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      },
+      {
+        "id": "rural-railway",
+        "level": "advanced",
+        "skill": "r-and-l",
+        "prompt": "Laura rarely rides the rural railway after a long rehearsal.",
+        "hint": "Practice “rural railway” by itself. Keep the middle of each word clear, even when you speed up.",
+        "example": "Laura rarely rides the rural railway after a long rehearsal.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      },
+      {
+        "id": "seaside-shops",
+        "level": "advanced",
+        "skill": "s-and-sh",
+        "prompt": "Six seaside shops sell shiny shells beside a sheltered shore.",
+        "hint": "Split the line after “shops.” Keep the switch between “sell” and “shiny” clear.",
+        "example": "Six seaside shops sell shiny shells beside a sheltered shore.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      },
+      {
+        "id": "thursday-thread",
+        "level": "advanced",
+        "skill": "th-sound",
+        "prompt": "This Thursday, Theo threaded three thin threads through those thick thimbles.",
+        "hint": "Compare the voiced TH in “those” with the quiet TH in “three.” Feel for the vibration in “those.”",
+        "example": "This Thursday, Theo threaded three thin threads through those thick thimbles.",
+        "reason": "Start slowly. Join the words smoothly, then go faster only if the sounds stay clear.",
+        "twister": true
+      }
+    ]
+  }
+]

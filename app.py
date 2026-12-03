@@ -1,312 +1,226 @@
-from flask import Flask, render_template, request, jsonify, send_from_directory, send_file, Response, session
-import os
-import re
-import json
-import time
 import asyncio
-import hashlib
-import edge_tts
-from datetime import datetime
-from dotenv import load_dotenv
-from ai_engine import GrammarBot, VALID_MODES
+import logging
+import os
+from collections import OrderedDict
 from functools import wraps
+from threading import Lock
+from time import monotonic
+
+import edge_tts
+from dotenv import load_dotenv
+from flask import Flask, Response, jsonify, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from ai_engine import GrammarBot
+from learning import (
+    CATALOG, GOALS, LANGUAGES, LESSONS, LEVELS, TASKS, compare_answer, comparison,
+    daily_phrase, daily_twister, lesson_tasks, option, public_task,
+)
+
 load_dotenv()
-
-
-def is_serverless():
-    return bool(
-        os.environ.get("VERCEL")
-        or os.environ.get("VERCEL_ENV")
-        or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
-    )
-
-
-def get_writable_dir():
-    if is_serverless():
-        return "/tmp"
-    return os.path.dirname(os.path.abspath(__file__))
-
-
-app = Flask(__name__, static_folder="static")
-app.secret_key = os.environ.get("FLASK_SECRET", "dev_fallback_supernova_secret")
-
-if is_serverless():
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+logger = logging.getLogger(__name__)
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
+SERVERLESS = any(os.environ.get(name) for name in ("VERCEL", "VERCEL_ENV", "AWS_LAMBDA_FUNCTION_NAME"))
+if SERVERLESS:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 ai = GrammarBot()
-
-OFFLINE_MODE = os.environ.get("OFFLINE_MODE", "false").lower() in ("1", "true", "yes")
-WRITABLE_DIR = get_writable_dir()
-DAILY_WORD_FILE = os.path.join(WRITABLE_DIR, "daily_word_cache.json")
-
-if is_serverless():
-    AUDIO_CACHE_DIR = os.path.join(WRITABLE_DIR, "speakup_audio_cache")
-else:
-    AUDIO_CACHE_DIR = os.path.join(app.static_folder, "audio_cache")
-
-try:
-    os.makedirs(AUDIO_CACHE_DIR, exist_ok=True)
-except OSError:
-    AUDIO_CACHE_DIR = os.path.join("/tmp", "speakup_audio_cache")
-    os.makedirs(AUDIO_CACHE_DIR, exist_ok=True)
+OFFLINE_MODE = os.environ.get("OFFLINE_MODE", "").lower() in ("1", "true", "yes")
+VOICE = {
+    "English": "en-US-AriaNeural",
+    "Telugu": "te-IN-ShrutiNeural",
+    "Hindi": "hi-IN-MadhurNeural",
+    "Tamil": "ta-IN-PallaviNeural",
+    "Spanish": "es-ES-ElviraNeural",
+    "French": "fr-FR-DeniseNeural",
+}
+request_log = OrderedDict()
+request_lock = Lock()
 
 
-def get_json_data():
+@app.errorhandler(413)
+def request_too_large(_error):
+    return jsonify(error="This request is too large. Shorten your answer and try again."), 413
+
+
+def payload():
     data = request.get_json(silent=True)
     return data if isinstance(data, dict) else {}
 
 
-@app.after_request
-def after_request(response):
-    response.headers.add("Access-Control-Allow-Origin", "*")
-    response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-    response.headers.add("Access-Control-Allow-Methods", "GET,PUT,POST,DELETE,OPTIONS")
-    return response
+def rate_limit(limit):
+    def decorate(view):
+        @wraps(view)
+        def limited(*args, **kwargs):
+            now = monotonic()
+            key = (view.__name__, request.remote_addr)
+            with request_lock:
+                while request_log:
+                    oldest = next(iter(request_log))
+                    if now - request_log[oldest][-1] < 60:
+                        break
+                    request_log.popitem(last=False)
+                recent = [stamp for stamp in request_log.get(key, []) if now - stamp < 60]
+                if len(recent) >= limit:
+                    retry_after = max(1, int(60 - (now - recent[0])) + 1)
+                    return jsonify(error="Please wait a moment and try again."), 429, {
+                        "Retry-After": str(retry_after),
+                    }
+                request_log[key] = [*recent, now]
+                request_log.move_to_end(key)
+                if len(request_log) > 2048:
+                    request_log.popitem(last=False)
+            return view(*args, **kwargs)
+        return limited
+    return decorate
 
 
-request_log = {}
+def settings(data):
+    return (
+        option(data.get("level"), LEVELS, "beginner"),
+        option(data.get("native_lang"), LANGUAGES, "English"),
+    )
 
 
-def rate_limiter(limit=20, window=60, key_prefix="rl_"):
-    def decorator(f):
-        @wraps(f)
-        def decorated_function(*args, **kwargs):
-            identifier = session.get("user_id", request.remote_addr)
-            cache_key = f"{key_prefix}_{identifier}"
-            current_time = time.time()
-
-            if cache_key not in request_log:
-                request_log[cache_key] = []
-
-            request_log[cache_key] = [
-                t for t in request_log[cache_key] if current_time - t < window
-            ]
-
-            if len(request_log[cache_key]) >= limit:
-                return jsonify({
-                    "error": "Rate limit exceeded",
-                    "retry_after": window,
-                    "limit": limit,
-                    "window": window,
-                    "conversational_reply": "You are speaking a bit too fast! Please wait a moment.",
-                    "improved_version": "Rate limit exceeded.",
-                    "score": 0,
-                    "native_explanation": "System Cooldown Active",
-                }), 429
-
-            request_log[cache_key].append(current_time)
-            return f(*args, **kwargs)
-
-        return decorated_function
-
-    return decorator
+def recent_history(value):
+    if not isinstance(value, list):
+        return []
+    history = []
+    for turn in value[-4:]:
+        if not isinstance(turn, dict):
+            continue
+        role = option(turn.get("role"), ("user", "assistant", "model", "ai"), "user")
+        parts = turn.get("parts")
+        text = parts[0] if isinstance(parts, list) and parts else turn.get("content")
+        if isinstance(text, str) and text.strip():
+            history.append({"role": "user" if role == "user" else "assistant", "content": text[:500]})
+    return history
 
 
-def get_daily_word_smart():
-    today_str = datetime.now().strftime("%Y-%m-%d")
-
-    if os.path.exists(DAILY_WORD_FILE):
-        try:
-            with open(DAILY_WORD_FILE, "r") as f:
-                data = json.load(f)
-                if data.get("date") == today_str:
-                    return data
-        except (json.JSONDecodeError, OSError):
-            pass
-
-    fallback = {
-        "word": "Resilience",
-        "meaning": "The capacity to recover quickly from difficulties.",
-        "example": "She showed great resilience after the setback.",
-        "date": today_str,
-    }
-
-    if not ai.is_available:
-        return fallback
-
-    try:
-        prompt = (
-            "Give one useful English vocabulary word for intermediate learners, "
-            "its clear definition, and a natural example sentence. "
-            'Return JSON: {"word": "...", "meaning": "...", "example": "..."}'
-        )
-        response = ai.client.chat.completions.create(
-            messages=[{"role": "user", "content": prompt}],
-            model=ai.model_id,
-            response_format={"type": "json_object"},
-        )
-        new_word = json.loads(response.choices[0].message.content)
-        new_word["date"] = today_str
-
-        try:
-            with open(DAILY_WORD_FILE, "w") as f:
-                json.dump(new_word, f)
-        except OSError as write_err:
-            print(f"Daily Word cache write skipped: {write_err}")
-
-        return new_word
-    except Exception as e:
-        print(f"Daily Word Error: {e}")
-        return fallback
-
-
-def build_analyze_response(data):
-    text = data.get("text", "")
-    mode = data.get("mode", "conversation")
-    native_lang = data.get("native_lang", "Hindi")
-    history = data.get("history", [])
-
-    if OFFLINE_MODE or not ai.is_available:
-        import random
-
-        responses = [
-            "That's interesting. Tell me more.",
-            "Good point! How would you say that differently?",
-            "I understand. What happened next?",
-            "Great! Let's continue practicing.",
-        ]
-        return jsonify({
-            "conversational_reply": random.choice(responses),
-            "improved_version": text or "No input received.",
-            "score": 85 if text.strip() else 0,
-            "native_explanation": "Practice mode active (Offline)",
-        })
-
-    ai_result = ai.analyze(text, history=history, mode=mode, native_lang=native_lang)
-
-    raw_score = ai_result.get("score", "0")
-    try:
-        match = re.search(r"\d+", str(raw_score))
-        num = int(match.group()) if match else 0
-        if num <= 10:
-            num *= 10
-        score_val = min(100, num)
-    except (TypeError, ValueError):
-        score_val = 0
-
-    corrections = ai_result.get("corrections", [])
-    if isinstance(corrections, list):
-        native_explanation = " • ".join(str(c) for c in corrections if c)
-    else:
-        native_explanation = str(corrections) if corrections else ""
-
+def feedback_response(task, result, attempt_id):
     return jsonify({
-        "conversational_reply": ai_result.get("reply"),
-        "improved_version": ai_result.get("corrected"),
-        "score": score_val,
-        "native_explanation": native_explanation,
+        **result,
+        "attempt_id": attempt_id,
+        "skill": task["skill"],
+        "conversational_reply": result["reason"],
+        "improved_version": result["example"],
+        "native_explanation": result.get("native_explanation", ""),
     })
 
 
-@app.route("/")
+@app.get("/")
 def dashboard():
-    word_data = get_daily_word_smart()
-    return render_template("dashboard.html", daily_word=word_data)
+    lesson_cards = [
+        {key: lesson[key] for key in ("mode", "title", "description", "group", "minutes")}
+        for lesson in CATALOG
+    ]
+    return render_template(
+        "dashboard.html", daily_word=daily_phrase(), daily_twister=daily_twister(), lessons=lesson_cards,
+        languages=LANGUAGES, levels=LEVELS, goals=GOALS,
+    )
 
 
-@app.route("/practice/<mode>")
+@app.get("/practice/<mode>")
 def practice(mode):
-    if mode not in VALID_MODES:
-        return render_template("speaking.html", mode="conversation"), 404
-    return render_template("speaking.html", mode=mode)
+    lesson = LESSONS.get(mode)
+    if lesson is None:
+        return render_template("missing.html"), 404
+    return render_template("speaking.html", lesson=lesson)
 
 
-@app.route("/test")
+@app.get("/test")
 def test_page():
     return render_template("test.html")
 
 
-@app.route("/api/start", methods=["POST"])
+@app.post("/api/start")
 def start_session():
-    data = get_json_data()
-    mode = data.get("mode", "conversation")
-    if mode not in VALID_MODES:
-        mode = "conversation"
-    native_lang = data.get("native_lang", "Hindi")
-    reply = ai.generate_intro(mode, native_lang)
-    return jsonify({"reply": reply})
+    data = payload()
+    mode = option(data.get("mode"), LESSONS, "conversation")
+    level, language = settings(data)
+    lesson = LESSONS[mode]
+    tasks = lesson_tasks(lesson, level)
+    review_id = data.get("review_task_id")
+    if review_id is not None:
+        entry = TASKS.get(review_id) if isinstance(review_id, str) else None
+        if not entry or entry[0]["mode"] != mode:
+            return jsonify(error="This review exercise is unavailable."), 404
+        tasks = [entry[1]]
+    public_tasks = [public_task(task, language) for task in tasks]
+    first = public_tasks[0]
+    reply = " ".join(filter(None, (first["prompt"], first.get("source"))))
+    return jsonify(reply=reply, mode=mode, title=lesson["title"], level=level, tasks=public_tasks)
 
 
-@app.route("/api/analyze", methods=["POST"])
-@app.route("/api/analyze_text", methods=["POST"])
-@rate_limiter(limit=20, window=60)
+@app.post("/api/analyze")
+@app.post("/api/analyze_text")
+@rate_limit(30)
 def analyze():
-    data = get_json_data()
-    if not data.get("text", "").strip():
-        return jsonify({
-            "conversational_reply": "I didn't catch that. Please try speaking again.",
-            "improved_version": "",
-            "score": 0,
-            "native_explanation": "No speech detected",
-        }), 400
-    return build_analyze_response(data)
+    data = payload()
+    text = data.get("text", data.get("answer"))
+    if not isinstance(text, str) or not text.strip():
+        return jsonify(error="Enter an answer to continue."), 400
+    text = text.strip()
+    if len(text) > 2000:
+        return jsonify(error="Keep your answer under 2,000 characters."), 400
+
+    mode = option(data.get("mode"), LESSONS, "conversation")
+    level, language = settings(data)
+    lesson = LESSONS[mode]
+    task_id = data.get("task_id")
+    if task_id is None:
+        task = lesson_tasks(lesson, level)[0]
+    else:
+        entry = TASKS.get(task_id) if isinstance(task_id, str) else None
+        if entry is None or entry[0]["mode"] != mode:
+            return jsonify(error="This exercise is unavailable."), 400
+        task = entry[1]
+
+    attempt_id = data.get("attempt_id")
+    if attempt_id is not None and (not isinstance(attempt_id, str) or not 1 <= len(attempt_id) <= 80):
+        return jsonify(error="Invalid attempt ID."), 400
+
+    if task.get("twister") or data.get("self_check") is True:
+        return feedback_response(task, comparison(task), attempt_id)
+    result = compare_answer(task, text)
+    if result is None and not OFFLINE_MODE and ai.is_available:
+        result = ai.assess(text, public_task(task, language), mode, level, language, recent_history(data.get("history")))
+    return feedback_response(task, result or comparison(task), attempt_id)
 
 
-def synthesize_speech_bytes(text):
-    async def _generate():
-        communicate = edge_tts.Communicate(text, "en-US-AriaNeural")
-        audio = bytearray()
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                audio.extend(chunk["data"])
-        return bytes(audio)
-
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        return loop.run_until_complete(_generate())
-    finally:
-        loop.close()
+async def synthesize(text, voice, slow):
+    communicate = edge_tts.Communicate(text, voice, rate="-25%" if slow else "+0%")
+    audio = bytearray()
+    async for chunk in communicate.stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+    return bytes(audio)
 
 
-@app.route("/api/health", methods=["GET"])
-def health():
-    return jsonify({
-        "status": "ok",
-        "ai_available": ai.is_available,
-        "serverless": is_serverless(),
-    })
-
-
-@app.route("/api/speak", methods=["POST"])
-@rate_limiter(limit=30, window=60, key_prefix="tts")
+@app.post("/api/speak")
+@rate_limit(30)
 def speak_text():
-    data = get_json_data()
-    text = data.get("text", "").strip()
-    if not text:
-        return jsonify({"error": "No text provided"}), 400
-
-    text_hash = hashlib.md5(text.encode("utf-8")).hexdigest()
-    cache_path = os.path.join(AUDIO_CACHE_DIR, f"{text_hash}.mp3")
-
-    if os.path.exists(cache_path):
-        return send_file(cache_path, mimetype="audio/mpeg")
-
+    data = payload()
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        return jsonify(error="Enter text under 2,000 characters."), 400
+    voice = VOICE[option(data.get("language"), LANGUAGES, "English")]
     try:
-        audio_bytes = synthesize_speech_bytes(text)
-        if not audio_bytes:
-            return jsonify({"error": "Failed to generate audio"}), 500
-
-        if len(text) < 100 and not is_serverless():
-            try:
-                with open(cache_path, "wb") as f:
-                    f.write(audio_bytes)
-            except OSError as write_err:
-                print(f"TTS cache write skipped: {write_err}")
-
-        return Response(audio_bytes, mimetype="audio/mpeg")
-    except Exception as e:
-        print(f"TTS Error: {e}")
-        return jsonify({"error": "Text-to-speech failed"}), 500
+        audio = asyncio.run(asyncio.wait_for(synthesize(text.strip(), voice, data.get("slow") is True), 8))
+    except Exception as error:
+        logger.warning("Audio generation failed (%s)", type(error).__name__)
+        audio = b""
+    if not audio:
+        return jsonify(error="Audio is unavailable. You can still read the text."), 503
+    return Response(audio, mimetype="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
-@app.route("/static/<path:filename>")
-def serve_static(filename):
-    return send_from_directory(app.static_folder, filename)
+@app.get("/api/health")
+def health():
+    return jsonify(status="ok", ai_available=ai.is_available and not OFFLINE_MODE, serverless=SERVERLESS)
 
 
 if __name__ == "__main__":
-    debug = os.environ.get("FLASK_DEBUG", "false").lower() in ("1", "true", "yes")
+    debug = os.environ.get("FLASK_DEBUG", "").lower() in ("1", "true", "yes")
     app.run(debug=debug, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)))

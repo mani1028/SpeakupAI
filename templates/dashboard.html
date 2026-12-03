@@ -1,173 +1,133 @@
 {% extends "layout.html" %}
-
+{% block navigation %}
+<nav class="tabs" aria-label="Main navigation">
+    <a href="#today" aria-current="page">Today</a>
+    <a href="#practice">Practice</a>
+    <a href="#progress">Progress</a>
+</nav>
+<a class="settings-link" href="#settings">Settings</a>
+{% endblock %}
 {% block content %}
-<div class="dashboard-container">
-    
-    <!-- Header with Stats -->
-    <header class="header">
-        <div class="logo">✨ SpeakUp</div>
-        <div class="stats-bar">
-            <div class="stat-badge" id="streak-count">🔥 0</div>
-            <div class="stat-badge" id="gems-count">💎 0</div>
+<main id="main" class="page" data-dashboard>
+    <section id="today" data-view aria-labelledby="today-heading">
+        <div class="page-intro">
+            <h1 id="today-heading">Your English practice</h1>
+            <p>A few minutes today can make your next conversation easier.</p>
         </div>
-    </header>
-
-    <!-- Daily Word Card -->
-    <div class="daily-word-card">
-        <div class="daily-content">
-            <span class="daily-tag">Word of the Day</span>
-            
-            <!-- NEW: Header with Speaker Icon -->
-            <div class="word-header">
-                <!-- Dynamically loaded from Python/AI -->
-                <h2 id="daily-word">{{ daily_word.word }}</h2>
-                <!-- Removed argument, function now reads DOM -->
-                <button class="speak-mini-btn" onclick="playDailyWord()">
-                    🔊
-                </button>
+        <div class="today-grid">
+            <article class="next-card">
+                <p class="section-label">Up next</p>
+                <h2 id="next-title">Everyday English</h2>
+                <p id="next-description">Talk about your day and handle everyday situations.</p>
+                <a class="button primary" id="next-link" href="{{ url_for('practice', mode='conversation') }}">Start practice <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="daily-card card">
+                <p class="section-label">Word of the day</p>
+                <h2>{{ daily_word.word }}</h2>
+                <p>{{ daily_word.meaning }}</p>
+                <button type="button" class="button small" data-dialog="daily-word-dialog" aria-haspopup="dialog">Explore word <span aria-hidden="true">→</span></button>
+            </article>
+            <article class="daily-card daily-card-twister card">
+                <p class="section-label">Tongue twister of the day</p>
+                <h2>{{ daily_twister.prompt }}</h2>
+                <button type="button" class="button small" data-dialog="daily-twister-dialog" aria-haspopup="dialog">Try the twister <span aria-hidden="true">→</span></button>
+            </article>
+        </div>
+        <dialog class="daily-dialog" id="daily-word-dialog" aria-labelledby="daily-word-title">
+            <div class="dialog-content">
+                <div class="dialog-heading">
+                    <p class="section-label">Word of the day</p>
+                    <form method="dialog"><button class="button dialog-close" aria-label="Close word of the day" autofocus>×</button></form>
+                </div>
+                <h2 id="daily-word-title">{{ daily_word.word }}</h2>
+                <p>{{ daily_word.meaning }}</p>
+                <blockquote>{{ daily_word.example }}</blockquote>
+                <div class="actions dialog-actions">
+                    <button type="button" class="button primary" data-play="{{ daily_word.word }}. {{ daily_word.example }}">Hear word and example</button>
+                </div>
+                <p class="status" data-dialog-audio role="status"></p>
             </div>
-            
-            <p id="daily-meaning">{{ daily_word.meaning }}</p>
-            <!-- Added ID to example for easy JS access -->
-            <p id="daily-example" style="font-size:0.8rem; opacity:0.8; margin-top:5px;">"{{ daily_word.example }}"</p>
+        </dialog>
+        <dialog class="daily-dialog" id="daily-twister-dialog" aria-labelledby="daily-twister-title">
+            <div class="dialog-content">
+                <div class="dialog-heading">
+                    <p class="section-label">Tongue twister of the day · {{ daily_twister.level | capitalize }}</p>
+                    <form method="dialog"><button class="button dialog-close" aria-label="Close tongue twister of the day" autofocus>×</button></form>
+                </div>
+                <h2 id="daily-twister-title">{{ daily_twister.prompt }}</h2>
+                <p>{{ daily_twister.hint }}</p>
+                <p class="muted">Repeat it aloud three times. Speed up when the sounds stay clear.</p>
+                <div class="actions dialog-actions">
+                    <button type="button" class="button primary" data-play="{{ daily_twister.prompt }}" data-slow="true">Listen slowly</button>
+                    <button type="button" class="button" data-play="{{ daily_twister.prompt }}" data-slow="false">Listen normally</button>
+                </div>
+                <p class="status" data-dialog-audio role="status"></p>
+                <a class="dialog-more" href="{{ url_for('practice', mode='tongue_twisters') }}">More tongue twisters <span aria-hidden="true">→</span></a>
+            </div>
+        </dialog>
+        <section class="review-section" aria-labelledby="today-review">
+            <div class="split">
+                <h2 id="today-review">Ready for review</h2>
+                <a href="#progress">View progress <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="review-list" id="today-reviews"><p class="muted">Your review exercises will appear here after practice.</p></div>
+        </section>
+    </section>
+    <section id="practice" data-view hidden aria-labelledby="practice-heading">
+        <div class="page-intro">
+            <h1 id="practice-heading">Choose what to practice</h1>
+            <p>Pick a situation you want to feel more comfortable with.</p>
         </div>
-        <div class="daily-icon">🧠</div>
-    </div>
-
-    <!-- Welcome & Language Selector -->
-    <div class="welcome-section">
-        <h1 class="welcome-title">Hello, Achiever! 🚀</h1>
-        <div class="welcome-subtitle">
-            <span>My native language is:</span>
-            <select id="native-lang" onchange="updateLang()" class="lang-select">
-                <option value="Hindi">Hindi</option>
-                <option value="Telugu">Telugu</option>
-                <option value="Tamil">Tamil</option>
-                <option value="Spanish">Spanish</option>
-                <option value="French">French</option>
+        <label class="inline-field">Filter by topic
+            <select id="practice-filter">
+                <option value="">All topics</option>
+                {% for group in lessons | map(attribute="group") | unique %}
+                <option>{{ group }}</option>
+                {% endfor %}
             </select>
+        </label>
+        <div class="lesson-grid">
+            {% for lesson in lessons %}
+            <a class="card lesson-card" href="{{ url_for('practice', mode=lesson.mode) }}" data-group="{{ lesson.group }}">
+                <span class="section-label">{{ lesson.group }} · {{ lesson.minutes }} min</span>
+                <h2>{{ lesson.title }}</h2>
+                <p>{{ lesson.description }}</p>
+                <span class="lesson-action">Start lesson <span aria-hidden="true">→</span></span>
+            </a>
+            {% endfor %}
         </div>
-    </div>
-
-    <!-- Learning Path Cards -->
-    <div class="card-grid">
-        
-        <!-- Mode: Conversation -->
-        <div class="mode-card" onclick="goPractice('conversation')">
-            <div class="icon-box">☕</div>
-            <div class="card-info">
-                <h3>Coffee Chat</h3>
-                <p>Casual conversation</p>
-            </div>
+    </section>
+    <section id="progress" data-view hidden aria-labelledby="progress-heading">
+        <div class="page-intro">
+            <h1 id="progress-heading">Your progress</h1>
+            <p>See what you’ve practiced and return to skills you’re learning.</p>
         </div>
-
-        <!-- Mode: Email Drafter -->
-        <div class="mode-card" onclick="goPractice('email_drafter')">
-            <div class="icon-box">✉️</div>
-            <div class="card-info">
-                <h3>Email Assist</h3>
-                <p>Draft pro emails</p>
-            </div>
+        <div class="stats">
+            <article class="card"><strong id="lessons-count">0</strong><span>Lessons completed</span></article>
+            <article class="card"><strong id="days-count">0</strong><span>Practice days</span></article>
+            <article class="card"><strong id="review-count">0</strong><span>Exercises due</span></article>
         </div>
-
-        <!-- Mode: Job Interview -->
-        <div class="mode-card" onclick="goPractice('job_interview')">
-            <div class="icon-box">💼</div>
-            <div class="card-info">
-                <h3>Job Interview</h3>
-                <p>Mock HR Questions</p>
-            </div>
+        <p id="level-suggestion" class="notice" hidden></p>
+        <h2>Skills to review</h2>
+        <div class="review-list" id="all-reviews"></div>
+        <h2>Saved corrections</h2>
+        <div class="review-list" id="saved-corrections"></div>
+    </section>
+    <section id="settings" data-view hidden aria-labelledby="settings-heading">
+        <div class="page-intro">
+            <h1 id="settings-heading">Practice settings</h1>
+            <p>Your choices and progress are saved on this browser.</p>
         </div>
-
-        <!-- Mode: Reflex Drill -->
-        <div class="mode-card" onclick="goPractice('reflex_drill')">
-            <div class="icon-box">⚡</div>
-            <div class="card-info">
-                <h3>Reflex Drill</h3>
-                <p>Speed Translation</p>
-            </div>
-        </div>
-
-        <!-- NEW: Topic Talk -->
-        <div class="mode-card" onclick="goPractice('topic_talk')">
-            <div class="icon-box">🎤</div>
-            <div class="card-info">
-                <h3>Topic Talk</h3>
-                <p>1-Min Speech Practice</p>
-            </div>
-        </div>
-
-    </div>
-</div>
-
-<script>
-    function updateLang() {
-        localStorage.setItem('sn_native_lang', document.getElementById('native-lang').value);
-    }
-    
-    function goPractice(mode) {
-        window.location.href = `/practice/${mode}`;
-    }
-
-    // Init Language
-    const saved = localStorage.getItem('sn_native_lang');
-    if(saved) document.getElementById('native-lang').value = saved;
-
-    // Sync gems & streak from localStorage
-    function syncStats() {
-        const gems = parseInt(localStorage.getItem('sn_gems') || '0', 10);
-        const streak = parseInt(localStorage.getItem('sn_streak') || '0', 10);
-        document.getElementById('gems-count').textContent = '💎 ' + gems;
-        document.getElementById('streak-count').textContent = '🔥 ' + streak;
-    }
-    syncStats();
-
-    // --- NEW: Play Full Daily Word Content ---
-    async function playDailyWord() {
-        const btn = document.querySelector('.speak-mini-btn');
-        if(btn.classList.contains('playing')) return; // Prevent double click
-
-        // 1. Get text from the card
-        const word = document.getElementById('daily-word').innerText;
-        const meaning = document.getElementById('daily-meaning').innerText;
-        const example = document.getElementById('daily-example').innerText;
-
-        // 2. Construct a natural sentence
-        // "The word is Perspicacious. It means: having a keen understanding... Example: She was a..."
-        const fullText = `The word is ${word}. It means: ${meaning}. For example: ${example}`;
-
-        btn.classList.add('playing');
-        
-        try {
-            // Use the streaming endpoint
-            const res = await fetch('/api/speak', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ text: fullText })
-            });
-
-            if(res.ok) {
-                const blob = await res.blob();
-                const url = URL.createObjectURL(blob);
-                const audio = new Audio(url);
-                
-                audio.onended = () => {
-                    btn.classList.remove('playing');
-                    URL.revokeObjectURL(url);
-                };
-                
-                audio.play();
-            } else {
-                // Fallback to robotic voice if server fails
-                const utt = new SpeechSynthesisUtterance(fullText);
-                utt.lang = 'en-US';
-                utt.onend = () => btn.classList.remove('playing');
-                window.speechSynthesis.speak(utt);
-            }
-        } catch(e) {
-            console.error("Audio failed", e);
-            btn.classList.remove('playing');
-        }
-    }
-</script>
+        <form id="settings-form" class="card settings-form">
+            <label>Goal <select name="goal">{% for goal in goals %}<option>{{ goal }}</option>{% endfor %}</select></label>
+            <label>Level <select name="level">{% for level in levels %}<option value="{{ level }}">{{ level | capitalize }}</option>{% endfor %}</select></label>
+            <label>Explanation language <select name="language">{% for language in languages %}<option>{{ language }}</option>{% endfor %}</select></label>
+            <p class="muted">Translation drills use your explanation language. When English is selected, they start with Telugu.</p>
+            <label class="check-field"><input name="slowAudio" type="checkbox"> Read audio more slowly</label>
+            <div class="actions"><button type="submit" class="button primary">Save settings</button><a href="#today">Back to Today</a></div>
+            <p class="status" id="settings-status" role="status"></p>
+        </form>
+    </section>
+    <script id="lesson-cards" type="application/json">{{ lessons | tojson }}</script>
+</main>
 {% endblock %}

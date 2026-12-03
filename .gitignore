@@ -3,3 +3,4 @@ __pycache__/
 .env
 daily_word_cache.json
 static/audio_cache/
+.venv/
